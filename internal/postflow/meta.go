@@ -122,6 +122,9 @@ func (p *FacebookProvider) Publish(ctx context.Context, account domain.SocialAcc
 	if strings.TrimSpace(credentials.AccessToken) == "" {
 		return PublishResult{}, fmt.Errorf("facebook access token missing")
 	}
+	if opts.Mode == PublishModeQuote {
+		return PublishResult{}, fmt.Errorf("facebook does not support quote posts")
+	}
 	if opts.Mode == PublishModeComment {
 		if len(post.Media) > 0 {
 			return PublishResult{}, fmt.Errorf("facebook thread comments do not support media in this release")
@@ -256,6 +259,9 @@ func (p *InstagramProvider) Publish(ctx context.Context, account domain.SocialAc
 	}
 	if strings.TrimSpace(credentials.AccessToken) == "" {
 		return PublishResult{}, fmt.Errorf("instagram access token missing")
+	}
+	if opts.Mode == PublishModeQuote {
+		return PublishResult{}, fmt.Errorf("instagram does not support quote posts")
 	}
 	if opts.Mode == PublishModeComment {
 		if len(post.Media) > 0 {

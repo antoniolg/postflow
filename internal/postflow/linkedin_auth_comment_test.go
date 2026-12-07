@@ -583,3 +583,17 @@ func TestLinkedInOAuthCallbackFailsWhenProfileEndpointsFail(t *testing.T) {
 		t.Fatalf("expected composed profile failure details, got %q", err.Error())
 	}
 }
+
+func TestLinkedInPublishRejectsQuoteMode(t *testing.T) {
+	provider := NewLinkedInProvider(LinkedInProviderConfig{APIBaseURL: "https://api.example.com"})
+	_, err := provider.Publish(context.Background(), domain.SocialAccount{
+		Platform:          domain.PlatformLinkedIn,
+		ExternalAccountID: "member_1",
+	}, Credentials{AccessToken: "token-1"}, domain.Post{Text: "quote"}, PublishOptions{
+		Mode:             PublishModeQuote,
+		ParentExternalID: "urn:li:ugcPost:123",
+	})
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "quote") {
+		t.Fatalf("expected quote rejection error on linkedin, got %v", err)
+	}
+}

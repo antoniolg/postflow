@@ -95,6 +95,9 @@ func (p *LinkedInProvider) Publish(ctx context.Context, account domain.SocialAcc
 	if actorURN == "" {
 		return PublishResult{}, fmt.Errorf("linkedin external account id is required")
 	}
+	if opts.Mode == PublishModeQuote {
+		return PublishResult{}, fmt.Errorf("linkedin does not support quote posts")
+	}
 	if opts.Mode == PublishModeComment {
 		if len(post.Media) > 0 {
 			return PublishResult{}, fmt.Errorf("linkedin thread comments do not support media in this release")

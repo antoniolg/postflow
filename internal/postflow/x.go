@@ -87,10 +87,19 @@ func (c *XClient) createStatus(ctx context.Context, text string, mediaIDs []stri
 			"media_ids": mediaIDs,
 		}
 	}
-	if strings.TrimSpace(opts.ParentExternalID) != "" && opts.Mode == PublishModeReply {
-		payload["reply"] = map[string]any{
-			"in_reply_to_tweet_id": strings.TrimSpace(opts.ParentExternalID),
+	targetExternalID := strings.TrimSpace(opts.ParentExternalID)
+	switch opts.Mode {
+	case PublishModeReply:
+		if targetExternalID != "" {
+			payload["reply"] = map[string]any{
+				"in_reply_to_tweet_id": targetExternalID,
+			}
 		}
+	case PublishModeQuote:
+		if targetExternalID == "" {
+			return "", errors.New("x quote tweet requires target external id")
+		}
+		payload["quote_tweet_id"] = targetExternalID
 	}
 	bodyJSON, err := json.Marshal(payload)
 	if err != nil {

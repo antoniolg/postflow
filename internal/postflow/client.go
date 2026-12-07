@@ -19,6 +19,7 @@ const (
 	PublishModeRoot    PublishMode = "root"
 	PublishModeReply   PublishMode = "reply"
 	PublishModeComment PublishMode = "comment"
+	PublishModeQuote   PublishMode = "quote"
 )
 
 type PublishOptions struct {

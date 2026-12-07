@@ -410,3 +410,27 @@ func TestInstagramPublishAllowsPNGImage(t *testing.T) {
 		t.Fatalf("expected publish flow to proceed past format validation, got %v", err)
 	}
 }
+
+func TestMetaProvidersRejectQuoteMode(t *testing.T) {
+	fb := NewFacebookProvider(MetaProviderConfig{})
+	if _, err := fb.Publish(context.Background(), domain.SocialAccount{
+		Platform:          domain.PlatformFacebook,
+		ExternalAccountID: "page_1",
+	}, Credentials{AccessToken: "tok"}, domain.Post{Text: "q"}, PublishOptions{
+		Mode:             PublishModeQuote,
+		ParentExternalID: "fb_1",
+	}); err == nil || !strings.Contains(strings.ToLower(err.Error()), "quote") {
+		t.Fatalf("expected facebook quote rejection, got %v", err)
+	}
+
+	ig := NewInstagramProvider(MetaProviderConfig{})
+	if _, err := ig.Publish(context.Background(), domain.SocialAccount{
+		Platform:          domain.PlatformInstagram,
+		ExternalAccountID: "ig_1",
+	}, Credentials{AccessToken: "tok"}, domain.Post{Text: "q"}, PublishOptions{
+		Mode:             PublishModeQuote,
+		ParentExternalID: "ig_1",
+	}); err == nil || !strings.Contains(strings.ToLower(err.Error()), "quote") {
+		t.Fatalf("expected instagram quote rejection, got %v", err)
+	}
+}

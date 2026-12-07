@@ -3,6 +3,7 @@ package publishcycle
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -91,35 +92,11 @@ func (r Runner) RunOnce(ctx context.Context) {
 			continue
 		}
 
-		publishOpts := postflow.PublishOptions{
-			Mode: postflow.PublishModeRoot,
-		}
-		if post.ParentPostID != nil && strings.TrimSpace(*post.ParentPostID) != "" {
-			parentPostID := strings.TrimSpace(*post.ParentPostID)
-			targetPostID := parentPostID
-			if post.Platform != domain.PlatformX && rootPostID != "" {
-				targetPostID = rootPostID
-			}
-			parent, err := r.Store.GetPost(ctx, targetPostID)
-			if err != nil {
-				_ = r.Store.RecordPublishFailure(ctx, post.ID, err, r.RetryBackoff)
-				r.notifyPublishFailure(ctx, logger, post, account, err)
-				logger.Error("worker parent lookup failed", "post_id", post.ID, "root_post_id", rootPostID, "thread_group_id", threadGroupID, "thread_position", threadPosition, "parent_post_id", parentPostID, "target_post_id", targetPostID, "error", err)
-				continue
-			}
-			if parent.ExternalID == nil || strings.TrimSpace(*parent.ExternalID) == "" {
-				err := errors.New("parent post external id is missing")
-				_ = r.Store.RecordPublishFailure(ctx, post.ID, err, r.RetryBackoff)
-				r.notifyPublishFailure(ctx, logger, post, account, err)
-				logger.Error("worker parent external id missing", "post_id", post.ID, "root_post_id", rootPostID, "thread_group_id", threadGroupID, "thread_position", threadPosition, "parent_post_id", parentPostID, "target_post_id", parent.ID)
-				continue
-			}
-			publishOpts.ParentExternalID = strings.TrimSpace(*parent.ExternalID)
-			if post.Platform == domain.PlatformX {
-				publishOpts.Mode = postflow.PublishModeReply
-			} else {
-				publishOpts.Mode = postflow.PublishModeComment
-			}
+		publishOpts, err := r.resolvePublishOptions(ctx, logger, post, account, rootPostID, threadGroupID, threadPosition)
+		if err != nil {
+			_ = r.Store.RecordPublishFailure(ctx, post.ID, err, r.RetryBackoff)
+			r.notifyPublishFailure(ctx, logger, post, account, err)
+			continue
 		}
 
 		publishResult, err := provider.Publish(ctx, account, credentials, post, publishOpts)
@@ -153,6 +130,97 @@ func (r Runner) RunOnce(ctx context.Context) {
 		_ = r.Store.UpdateAccountStatus(ctx, account.ID, domain.AccountStatusConnected, nil)
 		logger.Info("worker published post", "post_id", post.ID, "root_post_id", rootPostID, "thread_group_id", threadGroupID, "thread_position", threadPosition, "platform", post.Platform, "external_id", externalID, "published_url", publishedURL)
 	}
+}
+
+func (r Runner) resolvePublishOptions(ctx context.Context, logger *slog.Logger, post domain.Post, account domain.SocialAccount, rootPostID, threadGroupID string, threadPosition int) (postflow.PublishOptions, error) {
+	if post.ParentPostID != nil && strings.TrimSpace(*post.ParentPostID) != "" {
+		parentPostID := strings.TrimSpace(*post.ParentPostID)
+		targetPostID := parentPostID
+		if post.Platform != domain.PlatformX && rootPostID != "" {
+			targetPostID = rootPostID
+		}
+		parent, err := r.Store.GetPost(ctx, targetPostID)
+		if err != nil {
+			logger.Error("worker parent lookup failed", "post_id", post.ID, "root_post_id", rootPostID, "thread_group_id", threadGroupID, "thread_position", threadPosition, "parent_post_id", parentPostID, "target_post_id", targetPostID, "error", err)
+			return postflow.PublishOptions{}, err
+		}
+		if parent.ExternalID == nil || strings.TrimSpace(*parent.ExternalID) == "" {
+			err := errors.New("parent post external id is missing")
+			logger.Error("worker parent external id missing", "post_id", post.ID, "root_post_id", rootPostID, "thread_group_id", threadGroupID, "thread_position", threadPosition, "parent_post_id", parentPostID, "target_post_id", parent.ID)
+			return postflow.PublishOptions{}, err
+		}
+		mode := postflow.PublishModeComment
+		if post.Platform == domain.PlatformX {
+			mode = postflow.PublishModeReply
+		}
+		return postflow.PublishOptions{
+			Mode:             mode,
+			ParentExternalID: strings.TrimSpace(*parent.ExternalID),
+		}, nil
+	}
+
+	var replyToID, quoteID string
+	if post.ReplyToPostID != nil {
+		replyToID = strings.TrimSpace(*post.ReplyToPostID)
+	}
+	if post.QuotePostID != nil {
+		quoteID = strings.TrimSpace(*post.QuotePostID)
+	}
+	if replyToID != "" && quoteID != "" {
+		err := errors.New("post cannot have both reply_to_post_id and quote_post_id")
+		logger.Error("worker conflicting cross-post references", "post_id", post.ID, "reply_to_post_id", replyToID, "quote_post_id", quoteID, "error", err)
+		return postflow.PublishOptions{}, err
+	}
+	if replyToID == "" && quoteID == "" {
+		return postflow.PublishOptions{Mode: postflow.PublishModeRoot}, nil
+	}
+
+	isQuote := quoteID != ""
+	targetPostID := replyToID
+	if isQuote {
+		targetPostID = quoteID
+	}
+	target, err := r.Store.GetPost(ctx, targetPostID)
+	if err != nil {
+		logger.Error("worker target post lookup failed", "post_id", post.ID, "target_post_id", targetPostID, "error", err)
+		return postflow.PublishOptions{}, err
+	}
+	if target.Status != domain.PostStatusPublished {
+		err := fmt.Errorf("target post %s is %s (expected published)", target.ID, target.Status)
+		logger.Error("worker target post not published", "post_id", post.ID, "target_post_id", target.ID, "target_status", target.Status, "error", err)
+		return postflow.PublishOptions{}, err
+	}
+	if target.ExternalID == nil || strings.TrimSpace(*target.ExternalID) == "" {
+		err := fmt.Errorf("target post %s external id is missing", target.ID)
+		logger.Error("worker target post external id missing", "post_id", post.ID, "target_post_id", target.ID, "error", err)
+		return postflow.PublishOptions{}, err
+	}
+	if target.Platform != "" && target.Platform != account.Platform {
+		err := fmt.Errorf("target post %s platform %s does not match account platform %s", target.ID, target.Platform, account.Platform)
+		logger.Error("worker target platform mismatch", "post_id", post.ID, "target_post_id", target.ID, "target_platform", target.Platform, "account_platform", account.Platform, "error", err)
+		return postflow.PublishOptions{}, err
+	}
+
+	targetExternalID := strings.TrimSpace(*target.ExternalID)
+	if isQuote {
+		if account.Platform != domain.PlatformX {
+			err := fmt.Errorf("quote posts are not supported on platform %s", account.Platform)
+			logger.Error("worker quote unsupported on platform", "post_id", post.ID, "platform", account.Platform, "error", err)
+			return postflow.PublishOptions{}, err
+		}
+		return postflow.PublishOptions{
+			Mode:             postflow.PublishModeQuote,
+			ParentExternalID: targetExternalID,
+		}, nil
+	}
+	mode := postflow.PublishModeComment
+	if account.Platform == domain.PlatformX {
+		mode = postflow.PublishModeReply
+	}
+	return postflow.PublishOptions{
+		Mode:             mode,
+		ParentExternalID: targetExternalID,
+	}, nil
 }
 
 func (r Runner) notifyPublishFailure(ctx context.Context, logger *slog.Logger, post domain.Post, account domain.SocialAccount, postErr error) {

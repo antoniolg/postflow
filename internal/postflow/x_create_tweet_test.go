@@ -124,3 +124,77 @@ func TestCreateStatusSupportsBearerAuth(t *testing.T) {
 		t.Fatalf("body text = %v, want %q", gotBody["text"], "hola bearer")
 	}
 }
+
+func TestCreateStatusSupportsReplyAndQuoteModes(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		bodyBytes, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(bodyBytes, &body)
+		bodies = append(bodies, body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":{"id":"tw_created"}}`))
+	}))
+	defer srv.Close()
+
+	client, err := NewXClient(XConfig{
+		APIBaseURL:  srv.URL,
+		AccessToken: "bearer-token",
+	})
+	if err != nil {
+		t.Fatalf("NewXClient() error = %v", err)
+	}
+
+	if _, err := client.createStatus(context.Background(), "reply text", []string{"m1"}, PublishOptions{
+		Mode:             PublishModeReply,
+		ParentExternalID: "111222",
+	}); err != nil {
+		t.Fatalf("reply createStatus error = %v", err)
+	}
+	if _, err := client.createStatus(context.Background(), "quote text", []string{"m2"}, PublishOptions{
+		Mode:             PublishModeQuote,
+		ParentExternalID: "333444",
+	}); err != nil {
+		t.Fatalf("quote createStatus error = %v", err)
+	}
+	if _, err := client.createStatus(context.Background(), "quote without media", nil, PublishOptions{
+		Mode:             PublishModeQuote,
+		ParentExternalID: "555666",
+	}); err != nil {
+		t.Fatalf("quote no-media createStatus error = %v", err)
+	}
+	if _, err := client.createStatus(context.Background(), "missing quote target", nil, PublishOptions{
+		Mode: PublishModeQuote,
+	}); err == nil {
+		t.Fatalf("expected error for quote mode without target external id")
+	}
+
+	if len(bodies) != 3 {
+		t.Fatalf("expected 3 HTTP calls, got %d", len(bodies))
+	}
+	replyObj, ok := bodies[0]["reply"].(map[string]any)
+	if !ok || replyObj["in_reply_to_tweet_id"] != "111222" {
+		t.Fatalf("unexpected reply payload: %#v", bodies[0])
+	}
+	if _, hasQuote := bodies[0]["quote_tweet_id"]; hasQuote {
+		t.Fatalf("did not expect quote_tweet_id on reply: %#v", bodies[0])
+	}
+
+	if bodies[1]["quote_tweet_id"] != "333444" {
+		t.Fatalf("unexpected quote_tweet_id: %#v", bodies[1])
+	}
+	if _, hasReply := bodies[1]["reply"]; hasReply {
+		t.Fatalf("did not expect reply block on quote: %#v", bodies[1])
+	}
+	mediaObj, ok := bodies[1]["media"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected media on quote with media: %#v", bodies[1])
+	}
+	if ids, _ := mediaObj["media_ids"].([]any); len(ids) != 1 || ids[0] != "m2" {
+		t.Fatalf("unexpected media_ids on quote: %#v", mediaObj)
+	}
+
+	if bodies[2]["quote_tweet_id"] != "555666" {
+		t.Fatalf("unexpected quote_tweet_id on no-media quote: %#v", bodies[2])
+	}
+}

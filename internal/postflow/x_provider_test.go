@@ -338,6 +338,67 @@ func TestXProviderPublishLeavesPublishedURLEmptyWhenUsernameUnavailable(t *testi
 	}
 }
 
+func TestXProviderPublishBuildsPublishedURLForQuoteAndCrossAccountReply(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/2/tweets" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":{"id":"x_post_9"}}`))
+	}))
+	defer srv.Close()
+
+	provider := NewXProvider(XConfig{
+		APIBaseURL:    srv.URL,
+		UploadBaseURL: srv.URL,
+	})
+	creds := Credentials{
+		AccessToken: "token",
+		Extra:       map[string]string{"username": "devexpert_io"},
+	}
+
+	// Quote tweet gets standalone PublishedURL.
+	targetID := "pst_target"
+	quoteRes, err := provider.Publish(context.Background(), domain.SocialAccount{Platform: domain.PlatformX}, creds, domain.Post{
+		Platform:    domain.PlatformX,
+		Text:        "quoting",
+		QuotePostID: &targetID,
+	}, PublishOptions{Mode: PublishModeQuote, ParentExternalID: "tw_target"})
+	if err != nil {
+		t.Fatalf("publish quote: %v", err)
+	}
+	if quoteRes.PublishedURL != "https://x.com/devexpert_io/status/x_post_9" {
+		t.Fatalf("expected quote published url, got %q", quoteRes.PublishedURL)
+	}
+
+	// Cross-account reply (ReplyToPostID != nil) gets standalone PublishedURL.
+	crossReplyRes, err := provider.Publish(context.Background(), domain.SocialAccount{Platform: domain.PlatformX}, creds, domain.Post{
+		Platform:      domain.PlatformX,
+		Text:          "cross reply",
+		ReplyToPostID: &targetID,
+	}, PublishOptions{Mode: PublishModeReply, ParentExternalID: "tw_target"})
+	if err != nil {
+		t.Fatalf("publish cross reply: %v", err)
+	}
+	if crossReplyRes.PublishedURL != "https://x.com/devexpert_io/status/x_post_9" {
+		t.Fatalf("expected cross reply published url, got %q", crossReplyRes.PublishedURL)
+	}
+
+	// Intra-thread reply (ReplyToPostID == nil) keeps PublishedURL empty.
+	intraReplyRes, err := provider.Publish(context.Background(), domain.SocialAccount{Platform: domain.PlatformX}, creds, domain.Post{
+		Platform:     domain.PlatformX,
+		Text:         "thread reply",
+		ParentPostID: &targetID,
+	}, PublishOptions{Mode: PublishModeReply, ParentExternalID: "tw_target"})
+	if err != nil {
+		t.Fatalf("publish intra reply: %v", err)
+	}
+	if intraReplyRes.PublishedURL != "" {
+		t.Fatalf("expected empty published url for intra-thread reply, got %q", intraReplyRes.PublishedURL)
+	}
+}
+
 func TestXCodeChallengeS256UsesBase64URLEncoding(t *testing.T) {
 	challenge := xCodeChallengeS256("abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMN")
 	if strings.TrimSpace(challenge) == "" {

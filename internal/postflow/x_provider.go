@@ -62,7 +62,10 @@ func (p *XProvider) Publish(ctx context.Context, _ domain.SocialAccount, credent
 		return PublishResult{}, err
 	}
 	result := PublishResult{ExternalID: strings.TrimSpace(externalID)}
-	if opts.Mode == PublishModeRoot {
+	shouldBuildURL := opts.Mode == PublishModeRoot ||
+		opts.Mode == PublishModeQuote ||
+		(opts.Mode == PublishModeReply && post.ReplyToPostID != nil && strings.TrimSpace(*post.ReplyToPostID) != "")
+	if shouldBuildURL {
 		username := strings.TrimSpace(credentials.Extra["username"])
 		if username == "" && strings.TrimSpace(token) != "" {
 			if user, fetchErr := p.fetchCurrentUser(ctx, token); fetchErr == nil {
