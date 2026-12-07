@@ -111,6 +111,8 @@ type Post struct {
 	ThreadPosition int        `json:"thread_position,omitempty"`
 	ParentPostID   *string    `json:"parent_post_id,omitempty"`
 	RootPostID     *string    `json:"root_post_id,omitempty"`
+	ReplyToPostID  *string    `json:"reply_to_post_id,omitempty"`
+	QuotePostID    *string    `json:"quote_post_id,omitempty"`
 	NextRetryAt    *time.Time `json:"next_retry_at,omitempty"`
 	Attempts       int        `json:"attempts"`
 	MaxAttempts    int        `json:"max_attempts"`

@@ -43,6 +43,9 @@ func TestOpenMigratesLegacySchemaWithoutDataLoss(t *testing.T) {
 	if post.PublishedURL != nil {
 		t.Fatalf("expected migrated legacy post to have nil published url, got %+v", post.PublishedURL)
 	}
+	if post.ReplyToPostID != nil || post.QuotePostID != nil {
+		t.Fatalf("expected migrated legacy post to have nil cross-post references, got reply=%+v quote=%+v", post.ReplyToPostID, post.QuotePostID)
+	}
 
 	var publishedURL sql.NullString
 	if err := store.db.QueryRowContext(t.Context(), `SELECT published_url FROM posts WHERE id = ?`, postID).Scan(&publishedURL); err != nil {
@@ -79,6 +82,139 @@ func TestOpenMigratesLegacySchemaWithoutDataLoss(t *testing.T) {
 	}
 	if len(backupFiles) == 0 {
 		t.Fatalf("expected backup file before migration")
+	}
+}
+
+func TestMigrationV9AddsCrossPostReferenceColumnsAndIndexes(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "v9.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer store.Close()
+
+	ctx := t.Context()
+	rows, err := store.db.QueryContext(ctx, `PRAGMA table_info(posts)`)
+	if err != nil {
+		t.Fatalf("pragma table_info: %v", err)
+	}
+	defer rows.Close()
+
+	cols := map[string]bool{}
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull int
+		var dflt sql.NullString
+		var pk int
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			t.Fatalf("scan pragma: %v", err)
+		}
+		cols[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows err: %v", err)
+	}
+	if !cols["reply_to_post_id"] || !cols["quote_post_id"] {
+		t.Fatalf("expected reply_to_post_id and quote_post_id columns, got %+v", cols)
+	}
+
+	idxRows, err := store.db.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='posts'`)
+	if err != nil {
+		t.Fatalf("query indexes: %v", err)
+	}
+	defer idxRows.Close()
+	indexes := map[string]bool{}
+	for idxRows.Next() {
+		var name string
+		if err := idxRows.Scan(&name); err != nil {
+			t.Fatalf("scan index: %v", err)
+		}
+		indexes[name] = true
+	}
+	if err := idxRows.Err(); err != nil {
+		t.Fatalf("index rows err: %v", err)
+	}
+	if !indexes["idx_posts_reply_to_post_id"] || !indexes["idx_posts_quote_post_id"] {
+		t.Fatalf("expected cross-post reference indexes, got %+v", indexes)
+	}
+
+	accA := createTestAccount(t, store, domain.PlatformX)
+	accB := createTestAccount(t, store, domain.PlatformX)
+	target, err := store.CreatePost(ctx, CreatePostParams{
+		Post: domain.Post{
+			AccountID:   accA.ID,
+			Text:        "target",
+			Status:      domain.PostStatusScheduled,
+			ScheduledAt: time.Now().UTC().Add(10 * time.Minute),
+			MaxAttempts: 3,
+		},
+	})
+	if err != nil {
+		t.Fatalf("create target: %v", err)
+	}
+	targetID := target.Post.ID
+	reply, err := store.CreatePost(ctx, CreatePostParams{
+		Post: domain.Post{
+			AccountID:     accB.ID,
+			Text:          "reply",
+			Status:        domain.PostStatusScheduled,
+			ScheduledAt:   time.Now().UTC().Add(20 * time.Minute),
+			ReplyToPostID: &targetID,
+			MaxAttempts:   3,
+		},
+	})
+	if err != nil {
+		t.Fatalf("create reply: %v", err)
+	}
+	if reply.Post.ReplyToPostID == nil || *reply.Post.ReplyToPostID != targetID {
+		t.Fatalf("expected reply_to_post_id=%s, got %+v", targetID, reply.Post.ReplyToPostID)
+	}
+	if reply.Post.QuotePostID != nil {
+		t.Fatalf("expected nil quote_post_id, got %+v", reply.Post.QuotePostID)
+	}
+
+	quote, err := store.CreatePost(ctx, CreatePostParams{
+		Post: domain.Post{
+			AccountID:   accB.ID,
+			Text:        "quote",
+			Status:      domain.PostStatusScheduled,
+			ScheduledAt: time.Now().UTC().Add(25 * time.Minute),
+			QuotePostID: &targetID,
+			MaxAttempts: 3,
+		},
+	})
+	if err != nil {
+		t.Fatalf("create quote: %v", err)
+	}
+	if quote.Post.QuotePostID == nil || *quote.Post.QuotePostID != targetID {
+		t.Fatalf("expected quote_post_id=%s, got %+v", targetID, quote.Post.QuotePostID)
+	}
+	if quote.Post.ReplyToPostID != nil {
+		t.Fatalf("expected nil reply_to_post_id, got %+v", quote.Post.ReplyToPostID)
+	}
+
+	// Segment 2 should strip cross-post reference fields automatically.
+	seg1ID := reply.Post.ID
+	seg2, err := store.CreatePost(ctx, CreatePostParams{
+		Post: domain.Post{
+			AccountID:      accB.ID,
+			Text:           "reply segment 2",
+			Status:         domain.PostStatusScheduled,
+			ScheduledAt:    time.Now().UTC().Add(20 * time.Minute),
+			ThreadGroupID:  reply.Post.ThreadGroupID,
+			ThreadPosition: 2,
+			ParentPostID:   &seg1ID,
+			RootPostID:     &seg1ID,
+			ReplyToPostID:  &targetID,
+			QuotePostID:    &targetID,
+			MaxAttempts:    3,
+		},
+	})
+	if err != nil {
+		t.Fatalf("create segment 2: %v", err)
+	}
+	if seg2.Post.ReplyToPostID != nil || seg2.Post.QuotePostID != nil {
+		t.Fatalf("expected segment 2 to strip cross-post references, got reply=%+v quote=%+v", seg2.Post.ReplyToPostID, seg2.Post.QuotePostID)
 	}
 }
 

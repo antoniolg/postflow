@@ -47,6 +47,9 @@ func (s *Store) CreatePost(ctx context.Context, params CreatePostParams) (Create
 	}
 	if p.ThreadPosition == 1 {
 		p.ParentPostID = nil
+	} else {
+		p.ReplyToPostID = nil
+		p.QuotePostID = nil
 	}
 	now := time.Now().UTC()
 	p.CreatedAt = now
@@ -72,9 +75,9 @@ func (s *Store) CreatePost(ctx context.Context, params CreatePostParams) (Create
 	defer tx.Rollback()
 
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO posts (id, account_id, text, status, scheduled_at, thread_group_id, thread_position, parent_post_id, root_post_id, next_retry_at, attempts, max_attempts, idempotency_key, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, p.ID, p.AccountID, strings.TrimSpace(p.Text), p.Status, formatScheduledAt(p.ScheduledAt), strings.TrimSpace(p.ThreadGroupID), p.ThreadPosition, sqlNullString(p.ParentPostID), sqlNullString(p.RootPostID), sqlNullTimeString(p.NextRetryAt), p.Attempts, p.MaxAttempts, sqlNullString(p.IdempotencyKey), p.CreatedAt.Format(time.RFC3339Nano), p.UpdatedAt.Format(time.RFC3339Nano))
+		INSERT INTO posts (id, account_id, text, status, scheduled_at, thread_group_id, thread_position, parent_post_id, root_post_id, reply_to_post_id, quote_post_id, next_retry_at, attempts, max_attempts, idempotency_key, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, p.ID, p.AccountID, strings.TrimSpace(p.Text), p.Status, formatScheduledAt(p.ScheduledAt), strings.TrimSpace(p.ThreadGroupID), p.ThreadPosition, sqlNullString(p.ParentPostID), sqlNullString(p.RootPostID), sqlNullString(p.ReplyToPostID), sqlNullString(p.QuotePostID), sqlNullTimeString(p.NextRetryAt), p.Attempts, p.MaxAttempts, sqlNullString(p.IdempotencyKey), p.CreatedAt.Format(time.RFC3339Nano), p.UpdatedAt.Format(time.RFC3339Nano))
 	if err != nil {
 		if idempotencyKey != "" && strings.Contains(strings.ToLower(err.Error()), "unique") {
 			existing, findErr := s.GetPostByIdempotencyKey(ctx, idempotencyKey)
@@ -110,13 +113,15 @@ func (s *Store) GetPost(ctx context.Context, id string) (domain.Post, error) {
 	var threadPosition sql.NullInt64
 	var parentPostID sql.NullString
 	var rootPostID sql.NullString
+	var replyToPostID sql.NullString
+	var quotePostID sql.NullString
 	var platform string
 	err := s.db.QueryRowContext(ctx, `
-		SELECT p.id, p.account_id, a.platform, p.text, p.status, p.scheduled_at, p.thread_group_id, p.thread_position, p.parent_post_id, p.root_post_id, p.next_retry_at, p.attempts, p.max_attempts, p.idempotency_key, p.published_at, p.external_id, p.published_url, p.error, p.created_at, p.updated_at
+		SELECT p.id, p.account_id, a.platform, p.text, p.status, p.scheduled_at, p.thread_group_id, p.thread_position, p.parent_post_id, p.root_post_id, p.reply_to_post_id, p.quote_post_id, p.next_retry_at, p.attempts, p.max_attempts, p.idempotency_key, p.published_at, p.external_id, p.published_url, p.error, p.created_at, p.updated_at
 		FROM posts p
 		JOIN accounts a ON a.id = p.account_id
 		WHERE p.id = ?
-	`, strings.TrimSpace(id)).Scan(&p.ID, &p.AccountID, &platform, &p.Text, &p.Status, &scheduled, &threadGroupID, &threadPosition, &parentPostID, &rootPostID, &nextRetry, &p.Attempts, &p.MaxAttempts, &idempotencyKey, &published, &external, &publishedURL, &failed, &created, &updated)
+	`, strings.TrimSpace(id)).Scan(&p.ID, &p.AccountID, &platform, &p.Text, &p.Status, &scheduled, &threadGroupID, &threadPosition, &parentPostID, &rootPostID, &replyToPostID, &quotePostID, &nextRetry, &p.Attempts, &p.MaxAttempts, &idempotencyKey, &published, &external, &publishedURL, &failed, &created, &updated)
 	if err != nil {
 		return domain.Post{}, err
 	}
@@ -143,6 +148,16 @@ func (s *Store) GetPost(ctx context.Context, id string) (domain.Post, error) {
 	}
 	if p.RootPostID == nil {
 		p.RootPostID = ptrTrimmedString(p.ID)
+	}
+	if replyToPostID.Valid {
+		if trimmed := strings.TrimSpace(replyToPostID.String); trimmed != "" {
+			p.ReplyToPostID = &trimmed
+		}
+	}
+	if quotePostID.Valid {
+		if trimmed := strings.TrimSpace(quotePostID.String); trimmed != "" {
+			p.QuotePostID = &trimmed
+		}
 	}
 	if nextRetry.Valid && strings.TrimSpace(nextRetry.String) != "" {
 		t, _ := time.Parse(time.RFC3339Nano, nextRetry.String)
@@ -349,16 +364,32 @@ func (s *Store) ScheduleDraftPost(ctx context.Context, id string, scheduledAt ti
 }
 
 func (s *Store) CancelPost(ctx context.Context, id string) error {
-	rootID, err := s.resolveRootPostID(ctx, id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	rootID, err := resolveRootPostIDTx(ctx, tx, id)
 	if err != nil {
 		return fmt.Errorf("post not cancelable")
 	}
-	result, err := s.db.ExecContext(ctx, `
+
+	canceledIDs, err := listCancelablePostIDsTx(ctx, tx, rootID)
+	if err != nil {
+		return err
+	}
+	if len(canceledIDs) == 0 {
+		return fmt.Errorf("post not cancelable")
+	}
+
+	nowFmt := time.Now().UTC().Format(time.RFC3339Nano)
+	result, err := tx.ExecContext(ctx, `
 		UPDATE posts
 		SET status = ?, updated_at = ?
 		WHERE (id = ? OR root_post_id = ?)
 		  AND status = ?
-	`, domain.PostStatusCanceled, time.Now().UTC().Format(time.RFC3339Nano), rootID, rootID, domain.PostStatusScheduled)
+	`, domain.PostStatusCanceled, nowFmt, rootID, rootID, domain.PostStatusScheduled)
 	if err != nil {
 		return err
 	}
@@ -366,7 +397,38 @@ func (s *Store) CancelPost(ctx context.Context, id string) error {
 	if n == 0 {
 		return fmt.Errorf("post not cancelable")
 	}
-	return nil
+	if err := failBlockedCrossPostDependentsTx(ctx, tx, canceledIDs, "target_dependency_canceled", "", nowFmt); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func listCancelablePostIDsTx(ctx context.Context, tx *sql.Tx, rootID string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id
+		FROM posts
+		WHERE (id = ? OR root_post_id = ?)
+		  AND status = ?
+	`, rootID, rootID, domain.PostStatusScheduled)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ids := make([]string, 0, 4)
+	for rows.Next() {
+		var postID string
+		if err := rows.Scan(&postID); err != nil {
+			return nil, err
+		}
+		if trimmed := strings.TrimSpace(postID); trimmed != "" {
+			ids = append(ids, trimmed)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 func (s *Store) DeletePostEditable(ctx context.Context, id string) error {
@@ -431,6 +493,9 @@ func (s *Store) DeletePostEditable(ctx context.Context, id string) error {
 			return err
 		}
 	}
+	if err := failBlockedCrossPostDependentsTx(ctx, tx, ids, "target_dependency_deleted", "", time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -439,6 +504,10 @@ func (s *Store) DeleteThreadEditable(ctx context.Context, rootPostID string) err
 }
 
 func (s *Store) UpdatePostEditable(ctx context.Context, id, text string, scheduledAt time.Time, mediaIDs []string, replaceMedia bool) error {
+	return s.UpdatePostEditableWithReference(ctx, id, text, scheduledAt, mediaIDs, replaceMedia, PostReferenceUpdate{})
+}
+
+func (s *Store) UpdatePostEditableWithReference(ctx context.Context, id, text string, scheduledAt time.Time, mediaIDs []string, replaceMedia bool, ref PostReferenceUpdate) error {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return fmt.Errorf("post not editable")
@@ -455,12 +524,23 @@ func (s *Store) UpdatePostEditable(ctx context.Context, id, text string, schedul
 	}
 	defer tx.Rollback()
 
-	result, err := tx.ExecContext(ctx, `
-		UPDATE posts
-		SET text = ?, status = ?, scheduled_at = ?, next_retry_at = NULL, attempts = 0, error = NULL, updated_at = ?
-		WHERE id = ?
-		  AND status IN (?, ?, ?, ?)
-	`, strings.TrimSpace(text), status, formatScheduledAt(scheduledAt.UTC()), time.Now().UTC().Format(time.RFC3339Nano), id, domain.PostStatusDraft, domain.PostStatusScheduled, domain.PostStatusFailed, domain.PostStatusCanceled)
+	nowFmt := time.Now().UTC().Format(time.RFC3339Nano)
+	var result sql.Result
+	if ref.Replace {
+		result, err = tx.ExecContext(ctx, `
+			UPDATE posts
+			SET text = ?, status = ?, scheduled_at = ?, reply_to_post_id = ?, quote_post_id = ?, next_retry_at = NULL, attempts = 0, error = NULL, updated_at = ?
+			WHERE id = ?
+			  AND status IN (?, ?, ?, ?)
+		`, strings.TrimSpace(text), status, formatScheduledAt(scheduledAt.UTC()), sqlNullString(ref.ReplyToPostID), sqlNullString(ref.QuotePostID), nowFmt, id, domain.PostStatusDraft, domain.PostStatusScheduled, domain.PostStatusFailed, domain.PostStatusCanceled)
+	} else {
+		result, err = tx.ExecContext(ctx, `
+			UPDATE posts
+			SET text = ?, status = ?, scheduled_at = ?, next_retry_at = NULL, attempts = 0, error = NULL, updated_at = ?
+			WHERE id = ?
+			  AND status IN (?, ?, ?, ?)
+		`, strings.TrimSpace(text), status, formatScheduledAt(scheduledAt.UTC()), nowFmt, id, domain.PostStatusDraft, domain.PostStatusScheduled, domain.PostStatusFailed, domain.PostStatusCanceled)
+	}
 	if err != nil {
 		return err
 	}
@@ -487,6 +567,10 @@ func (s *Store) UpdatePostEditable(ctx context.Context, id, text string, schedul
 }
 
 func (s *Store) UpdateThreadEditable(ctx context.Context, rootPostID string, steps []ThreadStepUpdate) error {
+	return s.UpdateThreadEditableWithReference(ctx, rootPostID, steps, PostReferenceUpdate{})
+}
+
+func (s *Store) UpdateThreadEditableWithReference(ctx context.Context, rootPostID string, steps []ThreadStepUpdate, ref PostReferenceUpdate) error {
 	rootPostID = strings.TrimSpace(rootPostID)
 	if rootPostID == "" {
 		return fmt.Errorf("root_post_id is required")
@@ -557,6 +641,7 @@ func (s *Store) UpdateThreadEditable(ctx context.Context, rootPostID string, ste
 	now := time.Now().UTC()
 	nowFmt := now.Format(time.RFC3339Nano)
 
+	deletedIDs := make([]string, 0)
 	for i := len(existing) - 1; i >= len(steps); i-- {
 		postID := strings.TrimSpace(existing[i].ID)
 		if postID == "" {
@@ -569,6 +654,12 @@ func (s *Store) UpdateThreadEditable(ctx context.Context, rootPostID string, ste
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM posts WHERE id = ?`, postID); err != nil {
+			return err
+		}
+		deletedIDs = append(deletedIDs, postID)
+	}
+	if len(deletedIDs) > 0 {
+		if err := failBlockedCrossPostDependentsTx(ctx, tx, deletedIDs, "target_dependency_deleted", "", nowFmt); err != nil {
 			return err
 		}
 	}
@@ -647,17 +738,27 @@ func (s *Store) UpdateThreadEditable(ctx context.Context, rootPostID string, ste
 		return fmt.Errorf("thread steps are required")
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE posts
-		SET root_post_id = ?, thread_group_id = ?, thread_position = 1, parent_post_id = NULL, updated_at = ?
-		WHERE id = ?
-	`, orderedIDs[0], threadGroupID, nowFmt, orderedIDs[0]); err != nil {
-		return err
+	if ref.Replace {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE posts
+			SET root_post_id = ?, thread_group_id = ?, thread_position = 1, parent_post_id = NULL, reply_to_post_id = ?, quote_post_id = ?, updated_at = ?
+			WHERE id = ?
+		`, orderedIDs[0], threadGroupID, sqlNullString(ref.ReplyToPostID), sqlNullString(ref.QuotePostID), nowFmt, orderedIDs[0]); err != nil {
+			return err
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE posts
+			SET root_post_id = ?, thread_group_id = ?, thread_position = 1, parent_post_id = NULL, updated_at = ?
+			WHERE id = ?
+		`, orderedIDs[0], threadGroupID, nowFmt, orderedIDs[0]); err != nil {
+			return err
+		}
 	}
 	for idx := 1; idx < len(orderedIDs); idx++ {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE posts
-			SET root_post_id = ?, thread_group_id = ?, thread_position = ?, parent_post_id = ?, updated_at = ?
+			SET root_post_id = ?, thread_group_id = ?, thread_position = ?, parent_post_id = ?, reply_to_post_id = NULL, quote_post_id = NULL, updated_at = ?
 			WHERE id = ?
 		`, orderedIDs[0], threadGroupID, idx+1, orderedIDs[idx-1], nowFmt, orderedIDs[idx]); err != nil {
 			return err
@@ -684,9 +785,18 @@ func (s *Store) ClaimDuePosts(ctx context.Context, limit int) ([]domain.Post, er
 				  AND TRIM(COALESCE(parent.external_id, '')) != ''
 			)
 		  )
+		  AND (
+			COALESCE(NULLIF(TRIM(reply_to_post_id), ''), NULLIF(TRIM(quote_post_id), '')) IS NULL
+			OR NOT EXISTS (
+				SELECT 1
+				FROM posts target
+				WHERE target.id = COALESCE(NULLIF(TRIM(posts.reply_to_post_id), ''), NULLIF(TRIM(posts.quote_post_id), ''))
+				  AND target.status IN (?, ?)
+			)
+		  )
 		ORDER BY COALESCE(next_retry_at, scheduled_at) ASC, thread_group_id ASC, thread_position ASC
 		LIMIT ?
-	`, domain.PostStatusScheduled, now, domain.PostStatusPublished, limit)
+	`, domain.PostStatusScheduled, now, domain.PostStatusPublished, domain.PostStatusScheduled, domain.PostStatusPublishing, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -741,7 +851,7 @@ func (s *Store) RecoverStalePublishingPosts(ctx context.Context, staleAfter time
 	defer tx.Rollback()
 
 	rows, err := tx.QueryContext(ctx, `
-		SELECT id, error
+		SELECT id, error, COALESCE(NULLIF(TRIM(root_post_id), ''), id), thread_position
 		FROM posts
 		WHERE status = ?
 		  AND updated_at <= ?
@@ -749,23 +859,35 @@ func (s *Store) RecoverStalePublishingPosts(ctx context.Context, staleAfter time
 	if err != nil {
 		return 0, err
 	}
-	defer rows.Close()
 
 	type stuckPost struct {
-		ID    string
-		Error sql.NullString
+		ID             string
+		Error          sql.NullString
+		RootPostID     string
+		ThreadPosition int
 	}
 	stuck := make([]stuckPost, 0, 8)
 	for rows.Next() {
 		var item stuckPost
-		if err := rows.Scan(&item.ID, &item.Error); err != nil {
+		if err := rows.Scan(&item.ID, &item.Error, &item.RootPostID, &item.ThreadPosition); err != nil {
+			rows.Close()
 			return 0, err
+		}
+		item.ID = strings.TrimSpace(item.ID)
+		item.RootPostID = strings.TrimSpace(item.RootPostID)
+		if item.RootPostID == "" {
+			item.RootPostID = item.ID
+		}
+		if item.ThreadPosition <= 0 {
+			item.ThreadPosition = 1
 		}
 		stuck = append(stuck, item)
 	}
 	if err := rows.Err(); err != nil {
+		rows.Close()
 		return 0, err
 	}
+	rows.Close()
 	if len(stuck) == 0 {
 		if err := tx.Commit(); err != nil {
 			return 0, err
@@ -794,15 +916,14 @@ func (s *Store) RecoverStalePublishingPosts(ctx context.Context, staleAfter time
 		}
 		recovered++
 
-		dlqID, err := NewID("dlq")
+		if err := insertDeadLetterTx(ctx, tx, item.ID, "stale_publishing_recovered", lastErr, nowFmt); err != nil {
+			return 0, err
+		}
+		failedDescendants, err := failBlockedThreadDescendantsTx(ctx, tx, item.RootPostID, item.ThreadPosition, item.ID, lastErr, nowFmt)
 		if err != nil {
 			return 0, err
 		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO dead_letters (id, post_id, reason, last_error, attempted_at)
-			SELECT ?, ?, ?, ?, ?
-			WHERE NOT EXISTS (SELECT 1 FROM dead_letters WHERE post_id = ?)
-		`, dlqID, item.ID, "stale_publishing_recovered", lastErr, nowFmt, item.ID); err != nil {
+		if err := failBlockedCrossPostDependentsTx(ctx, tx, append([]string{item.ID}, failedDescendants...), "target_dependency_failed", lastErr, nowFmt); err != nil {
 			return 0, err
 		}
 	}
@@ -866,7 +987,11 @@ func (s *Store) RecordPublishFailure(ctx context.Context, id string, postErr err
 		if err := insertDeadLetterTx(ctx, tx, postID, "max_attempts_exceeded", postErr.Error(), nowFmt); err != nil {
 			return err
 		}
-		if err := failBlockedThreadDescendantsTx(ctx, tx, rootID, threadPosition, postID, postErr.Error(), nowFmt); err != nil {
+		failedDescendants, err := failBlockedThreadDescendantsTx(ctx, tx, rootID, threadPosition, postID, postErr.Error(), nowFmt)
+		if err != nil {
+			return err
+		}
+		if err := failBlockedCrossPostDependentsTx(ctx, tx, append([]string{postID}, failedDescendants...), "target_dependency_failed", postErr.Error(), nowFmt); err != nil {
 			return err
 		}
 		return tx.Commit()
@@ -910,11 +1035,11 @@ func insertDeadLetterTx(ctx context.Context, tx *sql.Tx, postID, reason, lastErr
 	return err
 }
 
-func failBlockedThreadDescendantsTx(ctx context.Context, tx *sql.Tx, rootPostID string, failedPosition int, failedPostID, lastError, attemptedAt string) error {
+func failBlockedThreadDescendantsTx(ctx context.Context, tx *sql.Tx, rootPostID string, failedPosition int, failedPostID, lastError, attemptedAt string) ([]string, error) {
 	rootPostID = strings.TrimSpace(rootPostID)
 	failedPostID = strings.TrimSpace(failedPostID)
 	if rootPostID == "" || failedPosition <= 0 {
-		return nil
+		return nil, nil
 	}
 
 	blockedError := strings.TrimSpace(lastError)
@@ -924,49 +1049,26 @@ func failBlockedThreadDescendantsTx(ctx context.Context, tx *sql.Tx, rootPostID 
 		blockedError = "thread blocked because a previous step failed: " + blockedError
 	}
 
-	rows, err := tx.QueryContext(ctx, `
-		SELECT id
-		FROM posts
-		WHERE id != ?
-		  AND COALESCE(NULLIF(TRIM(root_post_id), ''), id) = ?
-		  AND thread_position > ?
-		  AND status IN (?, ?)
-		ORDER BY thread_position ASC, created_at ASC
-	`, failedPostID, rootPostID, failedPosition, domain.PostStatusScheduled, domain.PostStatusPublishing)
+	descendantIDs, err := listScheduledThreadDescendantsTx(ctx, tx, rootPostID, failedPosition, failedPostID)
 	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
-	descendantIDs := make([]string, 0, 4)
-	for rows.Next() {
-		var descendantID string
-		if err := rows.Scan(&descendantID); err != nil {
-			return err
-		}
-		descendantIDs = append(descendantIDs, strings.TrimSpace(descendantID))
-	}
-	if err := rows.Err(); err != nil {
-		return err
+		return nil, err
 	}
 
+	failedIDs := make([]string, 0, len(descendantIDs))
 	for _, descendantID := range descendantIDs {
 		if descendantID == "" {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE posts
-			SET status = ?, attempts = max_attempts, error = ?, next_retry_at = NULL, updated_at = ?
-			WHERE id = ?
-		`, domain.PostStatusFailed, blockedError, attemptedAt, descendantID); err != nil {
-			return err
+		marked, err := markPostFailedDependencyTx(ctx, tx, descendantID, "thread_dependency_failed", blockedError, attemptedAt)
+		if err != nil {
+			return nil, err
 		}
-		if err := insertDeadLetterTx(ctx, tx, descendantID, "thread_dependency_failed", blockedError, attemptedAt); err != nil {
-			return err
+		if marked {
+			failedIDs = append(failedIDs, descendantID)
 		}
 	}
 
-	return nil
+	return failedIDs, nil
 }
 
 func (s *Store) resolveRootPostID(ctx context.Context, postID string) (string, error) {

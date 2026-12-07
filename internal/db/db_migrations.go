@@ -60,11 +60,41 @@ var dbMigrations = []migration{
 		Name:    "oauth_state_target_account",
 		Up:      migrationAddOAuthStateTargetAccount,
 	},
+	{
+		Version: 9,
+		Name:    "posts_cross_post_references",
+		Up:      migrationAddPostsCrossPostReferences,
+	},
 }
 
 func migrationAddOAuthStateTargetAccount(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, `ALTER TABLE oauth_states ADD COLUMN target_account_id TEXT REFERENCES accounts(id) ON DELETE CASCADE`)
 	return err
+}
+
+func migrationAddPostsCrossPostReferences(ctx context.Context, tx *sql.Tx) error {
+	columns := []string{
+		`ALTER TABLE posts ADD COLUMN reply_to_post_id TEXT;`,
+		`ALTER TABLE posts ADD COLUMN quote_post_id TEXT;`,
+	}
+	for _, query := range columns {
+		if _, err := tx.ExecContext(ctx, query); err != nil {
+			if strings.Contains(strings.ToLower(err.Error()), "duplicate column name") {
+				continue
+			}
+			return err
+		}
+	}
+	indexes := []string{
+		`CREATE INDEX IF NOT EXISTS idx_posts_reply_to_post_id ON posts(reply_to_post_id) WHERE reply_to_post_id IS NOT NULL;`,
+		`CREATE INDEX IF NOT EXISTS idx_posts_quote_post_id ON posts(quote_post_id) WHERE quote_post_id IS NOT NULL;`,
+	}
+	for _, query := range indexes {
+		if _, err := tx.ExecContext(ctx, query); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) hasPendingMigrations(ctx context.Context) (bool, error) {

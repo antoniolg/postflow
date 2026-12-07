@@ -38,6 +38,12 @@ type ThreadStepUpdate struct {
 	MediaIDs    []string
 }
 
+type PostReferenceUpdate struct {
+	Replace       bool
+	ReplyToPostID *string
+	QuotePostID   *string
+}
+
 type EncryptedCredentials struct {
 	Ciphertext []byte
 	Nonce      []byte

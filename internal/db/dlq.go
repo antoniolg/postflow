@@ -117,6 +117,9 @@ func (s *Store) DeleteDeadLetter(ctx context.Context, deadLetterID string) error
 	if rowsAffected == 0 {
 		return sql.ErrNoRows
 	}
+	if err := failBlockedCrossPostDependentsTx(ctx, tx, []string{postID}, "target_dependency_deleted", "", time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return err
+	}
 
 	return tx.Commit()
 }
