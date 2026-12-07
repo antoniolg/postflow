@@ -52,6 +52,27 @@ go run ./cmd/postflow posts create \
   --idempotency-key launch-2026-03-10-thread
 ```
 
+Create a scheduled cross-account reply (X supports media; LinkedIn/Facebook/Instagram publish as comments without media):
+
+```bash
+go run ./cmd/postflow posts create \
+  --account-id acc_b \
+  --text "Chart breakdown from our run" \
+  --media-id med_chart \
+  --scheduled-at 2026-03-10T11:20:00Z \
+  --reply-to-post-id pst_target
+```
+
+Create a multi-segment cross-account quote post (X only; segment 1 quotes the target, segment 2 follows up):
+
+```bash
+go run ./cmd/postflow posts create \
+  --account-id acc_a \
+  --segments-json '[{"text":"Why this matters"},{"text":"Details in https://example.com"}]' \
+  --scheduled-at 2026-03-10T10:15:00Z \
+  --quote-post-id pst_target
+```
+
 Validate payload without persisting:
 
 ```bash
@@ -68,6 +89,16 @@ go run ./cmd/postflow posts validate \
   --account-id acc_xxx \
   --segments-json '[{"text":"root post"},{"text":"follow-up link https://example.com"}]' \
   --scheduled-at 2026-03-10T09:00:00Z
+```
+
+Validate a cross-account reply (checks platform match, reference cycles, and timing warnings):
+
+```bash
+go run ./cmd/postflow posts validate \
+  --account-id acc_b \
+  --text "Follow-up take" \
+  --scheduled-at 2026-03-10T11:20:00Z \
+  --reply-to-post-id pst_target
 ```
 
 Edit a scheduled post:
@@ -88,6 +119,15 @@ go run ./cmd/postflow posts edit \
   --segments-json '[{"text":"root updated"},{"text":"follow-up updated"}]' \
   --intent schedule \
   --scheduled-at 2026-03-10T09:30:00Z
+```
+
+Detach an existing `reply_to_post_id` or `quote_post_id` on an editable post:
+
+```bash
+go run ./cmd/postflow posts edit \
+  --id pst_xxx \
+  --text "Standalone post copy" \
+  --clear-reference
 ```
 
 Inspect and requeue dead letters:

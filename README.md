@@ -175,6 +175,12 @@ Thread payload support (same shape in API/MCP/CLI):
 - `postflow_edit_post` accepts optional `media_ids` to replace media on editable posts (`[]` clears all media).
 - Editing without `intent` and without `scheduled_at` preserves the current scheduling state.
 
+Cross-account scheduled replies and quotes (same shape in API/MCP/CLI):
+- `reply_to_post_id` (same platform) and `quote_post_id` (X only, sends `quote_tweet_id`) let a post or multi-segment thread reply to or quote another PostFlow post across accounts, including when the target is still `scheduled` (no `external_id` yet). They are mutually exclusive; on edit, omitting both preserves the current reference, setting one replaces the prior reference, and `clear_reference: true` detaches it.
+- Thread isolation: cross-account replies and quotes keep their own independent `thread_group_id` and `root_post_id` (self) and may include multiple `segments` (segment `1` replies to/quotes the target; segments `2..N` chain from segment `1`).
+- Platform behavior: X supports `reply` (with media) and `quote`; LinkedIn, Facebook, and Instagram publish `reply_to_post_id` as a comment on the target post (without media on the replying segment).
+- Lifecycle safety: the worker holds a scheduled reply/quote until both its `scheduled_at` is due and the target post is `published` with a non-empty `external_id`. Draft-to-draft references are allowed, but scheduling requires a non-draft target. If a target post is canceled, deleted, or terminally fails, dependent scheduled posts transition to `failed` and enter the DLQ with an explicit reason instead of hanging.
+
 ### Codex CLI
 
 ```bash
@@ -238,10 +244,13 @@ postflow drafts list --limit 20
 postflow posts validate --account-id acc_xxx --text "hello"
 postflow posts validate --account-id acc_xxx --segments-json '[{"text":"root"},{"text":"reply 1"}]'
 postflow posts create --account-id acc_xxx --segments-json '[{"text":"root"},{"text":"reply 1","media_ids":["med_x"]}]' --scheduled-at 2026-03-01T10:00:00Z
+postflow posts create --account-id acc_b --text "Chart follow-up" --media-id med_x --scheduled-at 2026-03-01T11:20:00Z --reply-to-post-id pst_target
+postflow posts create --account-id acc_a --segments-json '[{"text":"Quote take"},{"text":"Follow-up link"}]' --scheduled-at 2026-03-01T10:15:00Z --quote-post-id pst_target
 postflow posts schedule --id pst_xxx --scheduled-at 2026-03-01T10:00:00Z
 postflow posts edit --id pst_xxx --text "copy updated" --intent schedule --scheduled-at 2026-03-01T10:30:00Z
 postflow posts edit --id pst_xxx --segments-json '[{"text":"root updated"},{"text":"reply updated"}]'
 postflow posts edit --id pst_xxx --text "copy + media" --replace-media --media-id med_a --media-id med_b
+postflow posts edit --id pst_xxx --text "Detach reference" --clear-reference
 postflow posts delete --id pst_xxx
 postflow posts cancel --id pst_xxx
 postflow accounts list

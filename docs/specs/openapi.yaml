@@ -636,6 +636,10 @@ paths:
                         type: array
                         items:
                           $ref: '#/components/schemas/ThreadSegmentInput'
+                      reply_to_post_id:
+                        type: string
+                      quote_post_id:
+                        type: string
                       max_attempts:
                         type: integer
                   warnings:
@@ -754,6 +758,15 @@ paths:
                   maxItems: 500
                   items:
                     $ref: '#/components/schemas/ThreadSegmentInput'
+                reply_to_post_id:
+                  type: string
+                  description: Optional target PostFlow post ID to reply/comment to (replaces any prior reference). Mutually exclusive with `quote_post_id` and `clear_reference`.
+                quote_post_id:
+                  type: string
+                  description: Optional target PostFlow post ID on X to quote (replaces any prior reference; X only). Mutually exclusive with `reply_to_post_id` and `clear_reference`.
+                clear_reference:
+                  type: boolean
+                  description: Set to true to remove an existing `reply_to_post_id` or `quote_post_id` (omitting all reference fields preserves the current reference).
       responses:
         '200':
           description: Post edited
@@ -1346,6 +1359,12 @@ components:
           maxItems: 500
           items:
             $ref: '#/components/schemas/ThreadSegmentInput'
+        reply_to_post_id:
+          type: string
+          description: Optional target PostFlow post ID on the same platform to reply/comment to (scheduled, publishing, or published; draft target allowed only for drafts). Mutually exclusive with `quote_post_id`.
+        quote_post_id:
+          type: string
+          description: Optional target PostFlow post ID on X to quote (`quote_tweet_id`; X only). Mutually exclusive with `reply_to_post_id`.
 
     ThreadSegmentInput:
       type: object
@@ -1451,6 +1470,12 @@ components:
         root_post_id:
           type: string
           nullable: true
+        reply_to_post_id:
+          type: string
+          nullable: true
+        quote_post_id:
+          type: string
+          nullable: true
         next_retry_at:
           type: string
           format: date-time
@@ -1509,6 +1534,12 @@ components:
         scheduled_at:
           type: string
           format: date-time
+        reply_to_post_id:
+          type: string
+          nullable: true
+        quote_post_id:
+          type: string
+          nullable: true
         segment_count:
           type: integer
         media_count:

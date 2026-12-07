@@ -37,3 +37,7 @@ Inspect live targets before any mutation and read them back afterward. A lookup 
   - LinkedIn/Facebook: follow-ups are published as comments on the root post.
 - `--text` and `--segments-json` are mutually exclusive on create/validate/edit.
 - When a post needs a first comment plus media on the root post, put media IDs on the first segment only.
+- Cross-account replies and quotes:
+  - Use `--reply-to-post-id` (same platform; X supports media on the reply, whereas LinkedIn/Facebook/Instagram publish it as a comment without media) or `--quote-post-id` (X only). They are mutually exclusive.
+  - Cross-account replies/quotes keep their own independent thread (`thread_group_id`/`root_post_id` belong to themselves), wait until both `scheduled_at` arrives and the target is `published` with an `external_id`, and fail to the DLQ if the target is canceled, deleted, or terminally fails.
+  - On `posts edit`, omit both flags to preserve the existing reference, set one to replace it, or pass `--clear-reference` to detach it.
