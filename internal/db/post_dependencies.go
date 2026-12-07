@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -195,4 +196,73 @@ func formatCrossPostDependencyError(reason, sourceID, causeDetail string) string
 		}
 		return fmt.Sprintf("blocked because target post %s failed: %s", sourceID, causeDetail)
 	}
+}
+
+// ListReferenceCandidates returns posts eligible as cross-account reply or quote targets.
+func (s *Store) ListReferenceCandidates(ctx context.Context, limit int) ([]domain.Post, error) {
+	if limit <= 0 {
+		limit = 150
+	}
+	if limit > 300 {
+		limit = 300
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id
+		FROM posts
+		WHERE status IN (?, ?, ?)
+		   OR (status = ? AND COALESCE(TRIM(external_id), '') != '')
+		ORDER BY
+			CASE status
+				WHEN ? THEN 0
+				WHEN ? THEN 1
+				WHEN ? THEN 2
+				WHEN ? THEN 3
+				ELSE 4
+			END ASC,
+			COALESCE(NULLIF(TRIM(published_at), ''), NULLIF(TRIM(scheduled_at), ''), updated_at) DESC
+		LIMIT ?
+	`,
+		domain.PostStatusScheduled,
+		domain.PostStatusPublishing,
+		domain.PostStatusDraft,
+		domain.PostStatusPublished,
+		domain.PostStatusScheduled,
+		domain.PostStatusPublishing,
+		domain.PostStatusPublished,
+		domain.PostStatusDraft,
+		limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if trimmed := strings.TrimSpace(id); trimmed != "" {
+			ids = append(ids, trimmed)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	out := make([]domain.Post, 0, len(ids))
+	for _, id := range ids {
+		post, err := s.GetPost(ctx, id)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			return nil, err
+		}
+		out = append(out, post)
+	}
+	return out, nil
 }

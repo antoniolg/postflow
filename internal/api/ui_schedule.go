@@ -210,6 +210,10 @@ func (s Server) handleScheduleHTML(w http.ResponseWriter, r *http.Request) {
 		stepProgressLabel,
 		noDateLabel,
 	)
+	duplicatePlatforms := duplicatePlatformMap(accounts)
+	connectedDuplicatePlatforms := duplicatePlatformMap(connectedAccounts)
+	referencedPostsByID := loadReferencedPostsMap(r.Context(), s.Store, threadPostsByRoot, nil, uiLoc)
+	attachPublicationGroupUIContext(publicationAllGroups, referencedPostsByID, accountLabelFor, duplicatePlatforms, uiLang, uiLoc)
 	publicationScheduledGroups := filterPublicationGroupsByStatus(publicationAllGroups, "scheduled")
 	publicationPublishingGroups := filterPublicationGroupsByStatus(publicationAllGroups, "publishing")
 	publicationGroups := append(append([]publicationGroupItem{}, publicationPublishingGroups...), publicationScheduledGroups...)
@@ -226,6 +230,7 @@ func (s Server) handleScheduleHTML(w http.ResponseWriter, r *http.Request) {
 		),
 		"draft",
 	)
+	attachPublicationGroupUIContext(draftGroups, referencedPostsByID, accountLabelFor, duplicatePlatforms, uiLang, uiLoc)
 	failedGroups := filterPublicationGroupsByStatus(
 		groupPublicationThreads(
 			threadBundlesFromRoots(orderedThreadRootsFromFailedEnvelopes(failedEnvelopes), threadPostsByRoot),
@@ -238,6 +243,7 @@ func (s Server) handleScheduleHTML(w http.ResponseWriter, r *http.Request) {
 		),
 		"failed",
 	)
+	attachPublicationGroupUIContext(failedGroups, referencedPostsByID, accountLabelFor, duplicatePlatforms, uiLang, uiLoc)
 	var nextRun *time.Time
 	for _, group := range publicationGroups {
 		if !group.ScheduledAt.IsZero() && (nextRun == nil || group.ScheduledAt.Before(*nextRun)) {
@@ -316,6 +322,7 @@ func (s Server) handleScheduleHTML(w http.ResponseWriter, r *http.Request) {
 		stepProgressLabel,
 		noDateLabel,
 	)
+	attachPublicationGroupUIContext(calendarGroups, referencedPostsByID, accountLabelFor, duplicatePlatforms, uiLang, uiLoc)
 	for _, group := range calendarGroups {
 		if group.ScheduledAt.IsZero() {
 			continue
@@ -562,6 +569,57 @@ func (s Server) handleScheduleHTML(w http.ResponseWriter, r *http.Request) {
 	createInitialSegments[0].Text = strings.TrimSpace(createText)
 	createInitialSegments[0].Media = append([]createMediaAttachment(nil), createInitialMedia...)
 
+	var createReplyToPostID string
+	var createQuotePostID string
+	var createClearReference bool
+	var createHadReference bool
+	if editingPost != nil {
+		createReplyToPostID = ptrStringValue(editingPost.ReplyToPostID)
+		createQuotePostID = ptrStringValue(editingPost.QuotePostID)
+		createHadReference = createReplyToPostID != "" || createQuotePostID != ""
+	}
+	if qReply := strings.TrimSpace(r.URL.Query().Get("reply_to_post_id")); qReply != "" {
+		createReplyToPostID = qReply
+		createQuotePostID = ""
+		createClearReference = false
+	} else if qQuote := strings.TrimSpace(r.URL.Query().Get("quote_post_id")); qQuote != "" {
+		createQuotePostID = qQuote
+		createReplyToPostID = ""
+		createClearReference = false
+	} else if qClear := strings.TrimSpace(r.URL.Query().Get("clear_reference")); strings.EqualFold(qClear, "true") || qClear == "1" {
+		createReplyToPostID = ""
+		createQuotePostID = ""
+		createClearReference = true
+	}
+
+	var createReferenceCandidates []createReferenceCandidate
+	var createInitialReference *publicationReferenceView
+	if view == "create" {
+		rawCandidates, candErr := s.Store.ListReferenceCandidates(r.Context(), 150)
+		if candErr != nil {
+			writeError(w, http.StatusInternalServerError, candErr)
+			return
+		}
+		activeTargetID := createReplyToPostID
+		activeKind := "reply"
+		if activeTargetID == "" && createQuotePostID != "" {
+			activeTargetID = createQuotePostID
+			activeKind = "quote"
+		}
+		var excludeRootID string
+		if editingPost != nil {
+			excludeRootID = postThreadRootID(*editingPost)
+		}
+		if activeTargetID != "" {
+			activeRefMap := loadReferencedPostsMap(r.Context(), s.Store, threadPostsByRoot, []string{activeTargetID}, uiLoc)
+			if targetPost, ok := activeRefMap[activeTargetID]; ok {
+				rawCandidates = append(rawCandidates, targetPost)
+			}
+			createInitialReference = buildPublicationReferenceView(activeKind, activeTargetID, activeRefMap, accountLabelFor, uiLang, uiLoc)
+		}
+		createReferenceCandidates = buildCreateReferenceCandidates(rawCandidates, excludeRootID, activeTargetID, accountLabelFor, uiLang, uiLoc)
+	}
+
 	weekdayLabels := weekdayHeaders(uiLang)
 	datePickerMonthNames := datePickerMonthLabels(uiLang)
 	datePickerWeekdayNames := datePickerWeekdayLabels(uiLang)
@@ -593,6 +651,9 @@ func (s Server) handleScheduleHTML(w http.ResponseWriter, r *http.Request) {
 		"accountSelected": func(accountID string) bool {
 			_, ok := selectedCreateAccountIDs[strings.TrimSpace(accountID)]
 			return ok
+		},
+		"hasDuplicatePlatform": func(platform domain.Platform) bool {
+			return connectedDuplicatePlatforms[platform]
 		},
 		"accountOptionLabel": func(account domain.SocialAccount) string {
 			parts := []string{strings.TrimSpace(account.DisplayName), strings.TrimSpace(string(account.Platform))}
@@ -650,6 +711,13 @@ func (s Server) handleScheduleHTML(w http.ResponseWriter, r *http.Request) {
 		CreateAccountID:             createAccountID,
 		CreateAccountIDs:            createAccountIDs,
 		EditPostIDs:                 editPostIDs,
+		DuplicatePlatforms:          connectedDuplicatePlatforms,
+		CreateReplyToPostID:         createReplyToPostID,
+		CreateQuotePostID:           createQuotePostID,
+		CreateClearReference:        createClearReference,
+		CreateHadReference:          createHadReference,
+		CreateReferenceCandidates:   createReferenceCandidates,
+		CreateInitialReference:      createInitialReference,
 		CreateText:                  createText,
 		CreateScheduledLocal:        createScheduledLocal,
 		CreateError:                 createError,

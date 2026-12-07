@@ -121,7 +121,13 @@ func (s Server) handleCreatePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		status, message := mapCreatePostError(err, fromForm)
 		if fromForm {
-			http.Redirect(w, r, createViewURL("", req.Text, req.ScheduledAt, req.ReturnTo, message, ""), http.StatusSeeOther)
+			redirectURL := appendReferenceQueryValues(
+				appendSelectionQueryValues(createViewURL("", req.Text, req.ScheduledAt, req.ReturnTo, message, ""), accountIDs, nil),
+				req.ReplyToPostID,
+				req.QuotePostID,
+				false,
+			)
+			http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 			return
 		}
 		writeError(w, status, errors.New(message))
@@ -409,6 +415,30 @@ func appendSelectionQueryValues(rawURL string, accountIDs []string, postIDs []st
 	return parsed.String()
 }
 
+func appendReferenceQueryValues(rawURL, replyToPostID, quotePostID string, clearReference bool) string {
+	replyToPostID = strings.TrimSpace(replyToPostID)
+	quotePostID = strings.TrimSpace(quotePostID)
+	if replyToPostID == "" && quotePostID == "" && !clearReference {
+		return rawURL
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	values := parsed.Query()
+	if replyToPostID != "" {
+		values.Set("reply_to_post_id", replyToPostID)
+	}
+	if quotePostID != "" {
+		values.Set("quote_post_id", quotePostID)
+	}
+	if clearReference {
+		values.Set("clear_reference", "true")
+	}
+	parsed.RawQuery = values.Encode()
+	return parsed.String()
+}
+
 func (s Server) handleScheduleDraftPost(w http.ResponseWriter, r *http.Request) {
 	postID, err := extractPostIDFromPath(r.URL.Path, "schedule")
 	if err != nil {
@@ -601,7 +631,8 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 	if text == "" && len(segments) == 0 {
 		if fromForm {
 			redirectURL := createViewURL(postID, text, strings.TrimSpace(r.FormValue("scheduled_at_local")), returnTo, "text is required", "")
-			http.Redirect(w, r, appendSelectionQueryValues(redirectURL, accountIDs, postIDs), http.StatusSeeOther)
+			redirectURL = appendReferenceQueryValues(appendSelectionQueryValues(redirectURL, accountIDs, postIDs), replyToPostID, quotePostID, clearReference)
+			http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 			return
 		}
 		writeError(w, http.StatusBadRequest, errors.New("text is required"))
@@ -613,7 +644,8 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			if fromForm {
 				redirectURL := createViewURL(postID, text, scheduledAtRaw, returnTo, err.Error(), "")
-				http.Redirect(w, r, appendSelectionQueryValues(redirectURL, accountIDs, postIDs), http.StatusSeeOther)
+				redirectURL = appendReferenceQueryValues(appendSelectionQueryValues(redirectURL, accountIDs, postIDs), replyToPostID, quotePostID, clearReference)
+				http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 				return
 			}
 			writeError(w, http.StatusBadRequest, err)
@@ -641,7 +673,8 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, postsapp.ErrScheduledAtNeeded) {
 		if fromForm {
 			redirectURL := createViewURL(postID, text, scheduledAtRaw, returnTo, "scheduled_at is required to schedule", "")
-			http.Redirect(w, r, appendSelectionQueryValues(redirectURL, accountIDs, postIDs), http.StatusSeeOther)
+			redirectURL = appendReferenceQueryValues(appendSelectionQueryValues(redirectURL, accountIDs, postIDs), replyToPostID, quotePostID, clearReference)
+			http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 			return
 		}
 		writeError(w, http.StatusBadRequest, errors.New("scheduled_at is required"))
@@ -650,7 +683,8 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if fromForm {
 			redirectURL := createViewURL(postID, text, scheduledAtRaw, returnTo, err.Error(), "")
-			http.Redirect(w, r, appendSelectionQueryValues(redirectURL, accountIDs, postIDs), http.StatusSeeOther)
+			redirectURL = appendReferenceQueryValues(appendSelectionQueryValues(redirectURL, accountIDs, postIDs), replyToPostID, quotePostID, clearReference)
+			http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 			return
 		}
 		if postsapp.IsValidationError(err) {

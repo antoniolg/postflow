@@ -843,6 +843,32 @@
       line-height: 1.15;
       white-space: nowrap;
     }
+    .event-ref {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      line-height: 1;
+      border: 1px solid transparent;
+    }
+    .event-ref svg {
+      width: 9px;
+      height: 9px;
+      display: block;
+    }
+    .event-ref-reply {
+      background: rgba(0, 212, 170, 0.16);
+      border-color: rgba(0, 212, 170, 0.32);
+      color: #8adfd0;
+    }
+    .event-ref-quote {
+      background: rgba(255, 107, 53, 0.18);
+      border-color: rgba(255, 107, 53, 0.35);
+      color: #ffad8e;
+    }
     .event-title {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1258,6 +1284,184 @@
       font-weight: 700;
       min-height: 24px;
       line-height: 1;
+    }
+    .publication-account-chip {
+      display: inline-flex;
+      align-items: center;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-radius: 999px;
+      padding: 3px 8px;
+      border: 1px solid #3a3a3a;
+      background: #262626;
+      color: #d6d6d6;
+      font-size: 11px;
+      font-weight: 600;
+      min-height: 24px;
+      line-height: 1;
+    }
+    .publication-ref-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      min-height: 24px;
+      line-height: 1;
+      border: 1px solid #3a3a3a;
+      background: #262626;
+      color: #d6d6d6;
+    }
+    .publication-ref-chip svg {
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+    }
+    .publication-ref-chip-reply {
+      border-color: rgba(0, 212, 170, 0.34);
+      background: rgba(0, 212, 170, 0.08);
+      color: #8adfd0;
+    }
+    .publication-ref-chip-quote {
+      border-color: rgba(255, 107, 53, 0.38);
+      background: rgba(255, 107, 53, 0.09);
+      color: #ffad8e;
+    }
+    .publication-ref-box {
+      background: #1a1a1a;
+      border: 1px solid #323232;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .publication-ref-box-reply {
+      border-color: rgba(0, 212, 170, 0.24);
+    }
+    .publication-ref-box-quote {
+      border-color: rgba(255, 107, 53, 0.26);
+    }
+    .publication-ref-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .publication-ref-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      min-width: 0;
+      color: #d8d8d8;
+    }
+    .publication-ref-box-reply .publication-ref-action {
+      color: #8adfd0;
+    }
+    .publication-ref-box-quote .publication-ref-action {
+      color: #ffad8e;
+    }
+    .publication-ref-action svg {
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+    }
+    .publication-ref-head-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .publication-ref-status {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 2px 7px;
+      border: 1px solid #383838;
+      background: #232323;
+      color: #b8b8b8;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .publication-ref-status.is-ok {
+      border-color: rgba(0, 212, 170, 0.34);
+      background: rgba(0, 212, 170, 0.1);
+      color: #8adfd0;
+    }
+    .publication-ref-status.is-warn {
+      border-color: #57472a;
+      background: #302718;
+      color: #f0cd8d;
+    }
+    .publication-ref-status.is-danger {
+      border-color: #5a2c2c;
+      background: #341b1b;
+      color: #f0a0a0;
+    }
+    .publication-ref-ext {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1px solid #353535;
+      background: #242424;
+      color: #cfcfcf;
+      text-decoration: none;
+    }
+    .publication-ref-ext:hover {
+      border-color: var(--accent-teal);
+      color: #ffffff;
+    }
+    .publication-ref-ext svg {
+      width: 11px;
+      height: 11px;
+      display: block;
+    }
+    .publication-ref-preview {
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .day-panel-publication-card .publication-meta-row {
+      gap: 4px;
+    }
+    .day-panel-publication-card .publication-account-chip {
+      max-width: 108px;
+      padding: 2px 6px;
+      min-height: 20px;
+      font-size: 10px;
+    }
+    .day-panel-publication-card .publication-ref-chip,
+    .day-panel-publication-card .publication-thread-chip,
+    .day-panel-publication-card .publication-media-chip,
+    .day-panel-publication-card .publication-count-chip {
+      padding: 2px 6px;
+      min-height: 20px;
+      font-size: 10px;
+    }
+    .day-panel-publication-card .publication-ref-box {
+      padding: 7px 9px;
+    }
+    .day-panel-publication-card .publication-ref-preview {
+      font-size: 11px;
     }
     .publication-thread-steps {
       display: flex;
@@ -2331,6 +2535,244 @@
       opacity: 1;
       cursor: not-allowed;
     }
+    .network-chip.network-chip-named {
+      width: auto;
+      min-width: 42px;
+      max-width: 240px;
+      padding: 0 12px 0 9px;
+      gap: 7px;
+      text-transform: none;
+    }
+    .network-chip-account {
+      font-size: 12px;
+      font-weight: 600;
+      color: inherit;
+      text-transform: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .reference-mode-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--bg-card, #212121);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+    .reference-mode-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: none;
+      cursor: pointer;
+      transition: background .12s ease, border-color .12s ease, color .12s ease;
+    }
+    .reference-mode-btn:hover:not(:disabled) {
+      color: var(--text-primary);
+      background: #282828;
+    }
+    .reference-mode-btn.active {
+      background: var(--bg-elevated, #2d2d2d);
+      color: #ffffff;
+      border-color: #4a4a4a;
+    }
+    .reference-mode-btn[data-ref-mode="reply"].active {
+      border-color: rgba(0, 212, 170, 0.55);
+      color: #8adfd0;
+    }
+    .reference-mode-btn[data-ref-mode="quote"].active {
+      border-color: rgba(255, 107, 53, 0.65);
+      color: #ffad8e;
+    }
+    .reference-mode-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .reference-picker-panel {
+      background: var(--bg-card, #212121);
+      border: 1px solid #303030;
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .reference-picker-panel[hidden] {
+      display: none;
+    }
+    .reference-selected-card {
+      background: #1a1a1a;
+      border: 1px solid #383838;
+      border-radius: 11px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .reference-selected-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .reference-selected-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .reference-selected-account {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .reference-selected-text {
+      font-size: 12px;
+      line-height: 1.38;
+      color: #d6d6d6;
+      word-break: break-word;
+    }
+    .reference-clear-btn {
+      flex: 0 0 auto;
+      border: 1px solid #3c3c3c;
+      background: #262626;
+      color: #d6d6d6;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .reference-clear-btn:hover {
+      border-color: #6a3636;
+      background: #382121;
+      color: #f4b2b2;
+    }
+    .reference-empty-target {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      padding: 2px 0;
+    }
+    .reference-search-input {
+      width: 100%;
+      background: #171717;
+      border: 1px solid #323232;
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      outline: none;
+    }
+    .reference-search-input:focus {
+      border-color: var(--accent-orange);
+    }
+    .reference-hint {
+      font-size: 11px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+      background: #1a1a1a;
+      border: 1px solid #2e2e2e;
+      border-radius: 9px;
+      padding: 7px 9px;
+    }
+    .reference-hint[hidden] {
+      display: none;
+    }
+    .reference-hint.is-warn {
+      border-color: #57472a;
+      background: #272013;
+      color: #f0cd8d;
+    }
+    .reference-candidates-list {
+      max-height: 210px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .reference-candidate-row {
+      width: 100%;
+      text-align: left;
+      background: #1a1a1a;
+      border: 1px solid #2e2e2e;
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      transition: border-color .12s ease, background .12s ease;
+    }
+    .reference-candidate-row:hover {
+      border-color: #464646;
+      background: #232323;
+    }
+    .reference-candidate-row.is-selected {
+      border-color: rgba(255, 107, 53, 0.7);
+      background: #252220;
+    }
+    .reference-candidate-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+    .reference-candidate-author {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .reference-candidate-author svg {
+      width: 12px;
+      height: 12px;
+      color: #b5b5b5;
+      flex: 0 0 auto;
+    }
+    .reference-candidate-id {
+      font-size: 10px;
+      color: #7c7c7c;
+      max-width: 110px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .reference-candidate-preview {
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .reference-list-empty {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      padding: 8px 2px;
+    }
     .composer-text-meta {
       display: flex;
       align-items: center;
@@ -3334,6 +3776,73 @@
     .preview-step-last .preview-step-text {
       opacity: 0.6;
     }
+    .preview-ref-reply {
+      background: #1a1a1a;
+      border: 1px solid rgba(0, 212, 170, 0.28);
+      border-radius: 10px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .preview-ref-reply-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #8adfd0;
+    }
+    .preview-ref-reply-head svg,
+    .preview-ref-quote-head svg {
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+    }
+    .preview-ref-reply-snippet {
+      font-size: 10.5px;
+      line-height: 1.32;
+      color: #9e9e9e;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .preview-ref-quote {
+      background: #1a1a1a;
+      border: 1px solid #353535;
+      border-radius: 11px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .preview-ref-quote-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #ffad8e;
+    }
+    .preview-ref-quote-author {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .preview-ref-quote-text {
+      font-size: 11px;
+      line-height: 1.38;
+      color: #cfcfcf;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
+      word-break: break-word;
+    }
     .composer-submit-actions {
       justify-content: flex-end;
       display: none;
@@ -3622,7 +4131,8 @@
         padding: 3px 5px;
         min-height: 28px;
       }
-      body[data-view="calendar"] .day-event .event-thread {
+      body[data-view="calendar"] .day-event .event-thread,
+      body[data-view="calendar"] .day-event .event-ref {
         display: none;
       }
       body[data-view="calendar"] .day-event .event-network {
@@ -3834,6 +4344,22 @@
       .create-field-schedule .schedule-block {
         padding: 10px 12px;
       }
+      .network-chip.network-chip-named {
+        max-width: 190px;
+      }
+      .reference-mode-bar {
+        width: 100%;
+      }
+      .reference-mode-btn {
+        flex: 1 1 auto;
+        text-align: center;
+      }
+      .reference-picker-panel {
+        padding: 10px 12px;
+      }
+      .reference-search-input {
+        font-size: 14px;
+      }
       .field-grid.two-columns {
         grid-template-columns: 1fr;
       }
@@ -3942,6 +4468,35 @@
   </style>
 </head>
 <body data-view="{{.View}}" data-ui-timezone="{{.UITimezone}}">
+{{- define "publicationRefChip" -}}
+<span class="publication-ref-chip publication-ref-chip-{{.Kind}}" title="{{.ActionLabel}}">
+  {{- if eq .Kind "quote" -}}
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>
+  {{- else -}}
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+  {{- end -}}
+  <span>{{.BadgeLabel}}</span>
+</span>
+{{- end -}}
+{{- define "publicationRefBox" -}}
+<div class="publication-ref-box publication-ref-box-{{.Kind}}">
+  <div class="publication-ref-head">
+    <span class="publication-ref-action">
+      {{- if eq .Kind "quote" -}}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>
+      {{- else -}}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+      {{- end -}}
+      <span>{{.ActionLabel}}</span>
+    </span>
+    <span class="publication-ref-head-meta">
+      {{if .TargetStatusText}}<span class="publication-ref-status{{if .TargetStatusTone}} is-{{.TargetStatusTone}}{{end}}">{{.TargetStatusText}}</span>{{end}}
+      {{if .TargetURL}}<a class="publication-ref-ext" href="{{.TargetURL}}" target="_blank" rel="noopener noreferrer" title="{{t "ref.open_target"}}" aria-label="{{t "ref.open_target"}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>{{end}}
+    </span>
+  </div>
+  {{if .TargetText}}<div class="publication-ref-preview">{{.TargetText}}</div>{{end}}
+</div>
+{{- end -}}
   <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute; width:0; height:0; overflow:hidden">
     <symbol id="pf-brand-x" viewBox="0 0 24 24">
       <g transform="scale(1.5)">
@@ -4062,11 +4617,12 @@
                 </div>
                 <div class="day-events" data-day-events>
                   {{range .Events}}
-                  <div class="day-event {{.StatusClass}}" data-day-event data-status="{{.StatusKey}}" data-platform="{{if .MultiPlatform}}multi{{else}}{{.Platform}}{{end}}" data-event-group="{{.PostCount}}" data-event-platform-count="{{len .Platforms}}">
+                  <div class="day-event {{.StatusClass}}" data-day-event data-status="{{.StatusKey}}" data-platform="{{if .MultiPlatform}}multi{{else}}{{.Platform}}{{end}}" data-event-group="{{.PostCount}}" data-event-platform-count="{{len .Platforms}}"{{if .RefTooltip}} title="{{.RefTooltip}}"{{end}}>
                     <div class="day-event-main">
                       <span class="event-dot" aria-hidden="true"></span>
                       <span class="event-time">{{.TimeLabel}}</span>
                       {{if .ThreadLabel}}<span class="event-thread">{{.ThreadLabel}}</span>{{end}}
+                      {{if .RefBadge}}<span class="event-ref event-ref-{{.RefKind}}">{{if eq .RefKind "quote"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>{{else}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>{{end}}<span class="sr-only">{{.RefBadge}}</span></span>{{end}}
 		                      <span class="event-title">{{previewMarkdown .TextPreview}}</span>
                     </div>
                     <div class="day-event-meta">
@@ -4145,6 +4701,8 @@
                     </svg>
                   </span>
                   {{end}}
+                  {{if .ShowAccountLabel}}<span class="publication-account-chip" title="{{.AccountLabel}}">{{.AccountLabel}}</span>{{end}}
+                  {{if .Reference}}{{template "publicationRefChip" .Reference}}{{end}}
                   {{if .ThreadLabel}}<span class="thread-step-badge publication-thread-chip">{{.ThreadLabel}}</span>{{end}}
                   {{if .ProgressLabel}}<span class="publication-progress-chip">{{.ProgressLabel}}</span>{{end}}
                   <span class="publication-media-chip" title="{{t "common.media_count" .MediaCount}}" aria-label="{{t "common.media_count" .MediaCount}}">
@@ -4160,7 +4718,9 @@
                 </form>
               </div>
             </div>
+            {{if and .Reference (eq .Reference.Kind "reply")}}{{template "publicationRefBox" .Reference}}{{end}}
             <div class="publication-text">{{previewMarkdown .Text}}</div>
+            {{if and .Reference (eq .Reference.Kind "quote")}}{{template "publicationRefBox" .Reference}}{{end}}
             {{if gt (len .FollowUpSteps) 0}}
             <div class="publication-thread-steps">
               {{range .FollowUpSteps}}
@@ -4211,6 +4771,8 @@
                     </svg>
                   </span>
                   {{end}}
+                  {{if .ShowAccountLabel}}<span class="publication-account-chip" title="{{.AccountLabel}}">{{.AccountLabel}}</span>{{end}}
+                  {{if .Reference}}{{template "publicationRefChip" .Reference}}{{end}}
                   {{if .ThreadLabel}}<span class="thread-step-badge publication-thread-chip">{{.ThreadLabel}}</span>{{end}}
                   {{if .ProgressLabel}}<span class="publication-progress-chip">{{.ProgressLabel}}</span>{{end}}
                   <span class="publication-media-chip" title="{{t "common.media_count" .MediaCount}}" aria-label="{{t "common.media_count" .MediaCount}}">
@@ -4226,7 +4788,9 @@
                 </form>
               </div>
             </div>
+            {{if and .Reference (eq .Reference.Kind "reply")}}{{template "publicationRefBox" .Reference}}{{end}}
             <div class="publication-text">{{previewMarkdown .Text}}</div>
+            {{if and .Reference (eq .Reference.Kind "quote")}}{{template "publicationRefBox" .Reference}}{{end}}
             {{if gt (len .FollowUpSteps) 0}}
             <div class="publication-thread-steps">
               {{range .FollowUpSteps}}
@@ -4317,6 +4881,8 @@
                 </span>
                 {{end}}
                 {{end}}
+                {{if .ShowAccountLabel}}<span class="publication-account-chip" title="{{.AccountLabel}}">{{.AccountLabel}}</span>{{end}}
+                {{if .Reference}}{{template "publicationRefChip" .Reference}}{{end}}
                 {{if .ThreadLabel}}<span class="thread-step-badge publication-thread-chip">{{.ThreadLabel}}</span>{{end}}
                 {{if .ProgressLabel}}<span class="publication-progress-chip">{{.ProgressLabel}}</span>{{end}}
                 <span class="publication-media-chip" title="{{t "common.media_count" .MediaCount}}" aria-label="{{t "common.media_count" .MediaCount}}">
@@ -4326,7 +4892,9 @@
                 {{if gt .PostCount 1}}<span class="publication-count-chip">x{{.PostCount}}</span>{{end}}
               </div>
             </div>
+            {{if and .Reference (eq .Reference.Kind "reply")}}{{template "publicationRefBox" .Reference}}{{end}}
             <div class="publication-text">{{previewMarkdown .Text}}</div>
+            {{if and .Reference (eq .Reference.Kind "quote")}}{{template "publicationRefBox" .Reference}}{{end}}
             {{if gt (len .FollowUpSteps) 0}}
             <div class="publication-thread-steps">
               {{range .FollowUpSteps}}
@@ -4372,6 +4940,8 @@
                     </svg>
                   </span>
                   {{end}}
+                  {{if .ShowAccountLabel}}<span class="publication-account-chip" title="{{.AccountLabel}}">{{.AccountLabel}}</span>{{end}}
+                  {{if .Reference}}{{template "publicationRefChip" .Reference}}{{end}}
                   {{if .ThreadLabel}}<span class="thread-step-badge publication-thread-chip">{{.ThreadLabel}}</span>{{end}}
                   {{if .ProgressLabel}}<span class="publication-progress-chip">{{.ProgressLabel}}</span>{{end}}
                   <span class="publication-media-chip" title="{{t "common.media_count" .MediaCount}}" aria-label="{{t "common.media_count" .MediaCount}}">
@@ -4382,7 +4952,9 @@
                 </div>
               </div>
             </div>
+            {{if and .Reference (eq .Reference.Kind "reply")}}{{template "publicationRefBox" .Reference}}{{end}}
             <div class="publication-text">{{previewMarkdown .Text}}</div>
+            {{if and .Reference (eq .Reference.Kind "quote")}}{{template "publicationRefBox" .Reference}}{{end}}
             {{if gt (len .FollowUpSteps) 0}}
             <div class="publication-thread-steps">
               {{range .FollowUpSteps}}
@@ -4443,6 +5015,8 @@
                   </svg>
                 </span>
                 {{end}}
+                {{if .ShowAccountLabel}}<span class="publication-account-chip" title="{{.AccountLabel}}">{{.AccountLabel}}</span>{{end}}
+                {{if .Reference}}{{template "publicationRefChip" .Reference}}{{end}}
                 {{if .ThreadLabel}}<span class="thread-step-badge publication-thread-chip">{{.ThreadLabel}}</span>{{end}}
                 {{if .ProgressLabel}}<span class="publication-progress-chip">{{.ProgressLabel}}</span>{{end}}
                 <span class="publication-media-chip" title="{{t "common.media_count" .MediaCount}}" aria-label="{{t "common.media_count" .MediaCount}}">
@@ -4458,7 +5032,9 @@
               </form>
             </div>
           </div>
+          {{if and .Reference (eq .Reference.Kind "reply")}}{{template "publicationRefBox" .Reference}}{{end}}
           <div class="publication-text">{{previewMarkdown .Text}}</div>
+          {{if and .Reference (eq .Reference.Kind "quote")}}{{template "publicationRefBox" .Reference}}{{end}}
           {{if gt (len .FollowUpSteps) 0}}
           <div class="publication-thread-steps">
             {{range .FollowUpSteps}}
@@ -4507,6 +5083,8 @@
                   </svg>
                 </span>
                 {{end}}
+                {{if .ShowAccountLabel}}<span class="publication-account-chip" title="{{.AccountLabel}}">{{.AccountLabel}}</span>{{end}}
+                {{if .Reference}}{{template "publicationRefChip" .Reference}}{{end}}
                 {{if .ThreadLabel}}<span class="thread-step-badge publication-thread-chip">{{.ThreadLabel}}</span>{{end}}
                 {{if .ProgressLabel}}<span class="publication-progress-chip">{{.ProgressLabel}}</span>{{end}}
                 <span class="publication-media-chip" title="{{t "common.media_count" .MediaCount}}" aria-label="{{t "common.media_count" .MediaCount}}">
@@ -4522,7 +5100,9 @@
               </form>
             </div>
           </div>
+          {{if and .Reference (eq .Reference.Kind "reply")}}{{template "publicationRefBox" .Reference}}{{end}}
           <div class="publication-text">{{previewMarkdown .Text}}</div>
+          {{if and .Reference (eq .Reference.Kind "quote")}}{{template "publicationRefBox" .Reference}}{{end}}
           {{if gt (len .FollowUpSteps) 0}}
           <div class="publication-thread-steps">
             {{range .FollowUpSteps}}
@@ -4568,6 +5148,8 @@
                   </svg>
                 </span>
                 {{end}}
+                {{if .ShowAccountLabel}}<span class="publication-account-chip" title="{{.AccountLabel}}">{{.AccountLabel}}</span>{{end}}
+                {{if .Reference}}{{template "publicationRefChip" .Reference}}{{end}}
                 {{if .ThreadLabel}}<span class="thread-step-badge publication-thread-chip">{{.ThreadLabel}}</span>{{end}}
                 {{if .ProgressLabel}}<span class="publication-progress-chip">{{.ProgressLabel}}</span>{{end}}
                 <span class="publication-media-chip" title="{{t "common.media_count" .MediaCount}}" aria-label="{{t "common.media_count" .MediaCount}}">
@@ -4583,7 +5165,9 @@
               </form>
             </div>
           </div>
+          {{if and .Reference (eq .Reference.Kind "reply")}}{{template "publicationRefBox" .Reference}}{{end}}
           <div class="publication-text">{{previewMarkdown .Text}}</div>
+          {{if and .Reference (eq .Reference.Kind "quote")}}{{template "publicationRefBox" .Reference}}{{end}}
           {{if gt (len .FollowUpSteps) 0}}
           <div class="publication-thread-steps">
             {{range .FollowUpSteps}}
@@ -4654,6 +5238,8 @@
                 </svg>
               </span>
               {{end}}
+              {{if .ShowAccountLabel}}<span class="publication-account-chip" title="{{.AccountLabel}}">{{.AccountLabel}}</span>{{end}}
+              {{if .Reference}}{{template "publicationRefChip" .Reference}}{{end}}
               {{if .ThreadLabel}}<span class="thread-step-badge publication-thread-chip">{{.ThreadLabel}}</span>{{end}}
               {{if .ProgressLabel}}<span class="publication-progress-chip">{{.ProgressLabel}}</span>{{end}}
               <span class="publication-media-chip" title="{{t "common.media_count" .MediaCount}}" aria-label="{{t "common.media_count" .MediaCount}}">
@@ -4663,7 +5249,9 @@
               {{if gt .PostCount 1}}<span class="publication-count-chip">x{{.PostCount}}</span>{{end}}
             </div>
           </div>
+          {{if and .Reference (eq .Reference.Kind "reply")}}{{template "publicationRefBox" .Reference}}{{end}}
           <div class="publication-text">{{previewMarkdown .Text}}</div>
+          {{if and .Reference (eq .Reference.Kind "quote")}}{{template "publicationRefBox" .Reference}}{{end}}
           {{if gt (len .FollowUpSteps) 0}}
           <div class="publication-thread-steps">
             {{range .FollowUpSteps}}
@@ -4707,6 +5295,9 @@
 	              {{range .EditPostIDs}}<input type="hidden" name="post_ids" value="{{.}}" />{{end}}
 	              <div id="create-media-hidden"></div>
                 <input type="hidden" id="create-segments-json" name="segments_json" value="" />
+                <input type="hidden" id="create-reply-to-post-id" name="reply_to_post_id" value="{{.CreateReplyToPostID}}" />
+                <input type="hidden" id="create-quote-post-id" name="quote_post_id" value="{{.CreateQuotePostID}}" />
+                <input type="hidden" id="create-clear-reference" name="clear_reference" value="{{if .CreateClearReference}}true{{end}}" />
 	              {{if .CreateError}}<div class="alert error">{{.CreateError}}</div>{{end}}
 	              {{if .CreateSuccess}}<div class="alert success">{{.CreateSuccess}}</div>{{end}}
 	              {{if .MediaError}}<div class="alert error">{{.MediaError}}</div>{{end}}
@@ -4718,11 +5309,13 @@
 	                  {{range .Accounts}}
 	                  <button
 	                    type="button"
-	                    class="network-chip {{if accountSelected .ID}}active{{end}}"
+	                    class="network-chip {{if accountSelected .ID}}active{{end}}{{if hasDuplicatePlatform .Platform}} network-chip-named{{end}}"
 	                    data-network-chip
 	                    data-account-id="{{.ID}}"
+	                    data-account-name="{{.DisplayName}}"
 	                    data-platform="{{.Platform}}"
 	                    data-x-premium="{{if and (eq .Platform "x") .XPremium}}1{{else}}0{{end}}"
+	                    title="{{accountOptionLabel .}}"
 	                    aria-label="{{accountOptionLabel .}}"
 	                    aria-pressed="{{if accountSelected .ID}}true{{else}}false{{end}}">
 	                    <span class="network-chip-icon" aria-hidden="true">
@@ -4740,6 +5333,7 @@
 	                        {{end}}
 	                      </svg>
 	                    </span>
+	                    {{if hasDuplicatePlatform .Platform}}<span class="network-chip-account">{{.DisplayName}}</span>{{end}}
 	                    <span class="network-chip-label">
 	                      {{if eq .Platform "x"}}X{{else if eq .Platform "linkedin"}}LinkedIn{{else if eq .Platform "facebook"}}Facebook{{else if eq .Platform "instagram"}}Instagram{{else}}{{.Platform}}{{end}}
 	                    </span>
@@ -4753,11 +5347,39 @@
 	                </div>
 	                <select id="create-account-select" name="account_ids" multiple data-account-select class="is-hidden" aria-hidden="true" tabindex="-1">
 	                  {{range .Accounts}}
-	                  <option value="{{.ID}}" data-platform="{{.Platform}}" data-x-premium="{{if and (eq .Platform "x") .XPremium}}1{{else}}0{{end}}" {{if accountSelected .ID}}selected{{end}}>{{accountOptionLabel .}}</option>
+	                  <option value="{{.ID}}" data-account-name="{{.DisplayName}}" data-platform="{{.Platform}}" data-x-premium="{{if and (eq .Platform "x") .XPremium}}1{{else}}0{{end}}" {{if accountSelected .ID}}selected{{end}}>{{accountOptionLabel .}}</option>
 	                  {{end}}
 	                </select>
 	                <input type="hidden" id="create-primary-account-id" name="account_id" value="{{.CreateAccountID}}" />
 	              </div>
+
+              <div class="field create-field create-field-reference" id="create-reference-field" data-had-reference="{{if .CreateHadReference}}1{{else}}0{{end}}">
+                <div class="composer-label">// {{t "create.reference_heading"}}</div>
+                <div class="reference-mode-bar" role="group" aria-label="{{t "create.reference_heading"}}">
+                  <button type="button" class="reference-mode-btn{{if and (eq .CreateReplyToPostID "") (eq .CreateQuotePostID "")}} active{{end}}" data-ref-mode="none" aria-pressed="{{if and (eq .CreateReplyToPostID "") (eq .CreateQuotePostID "")}}true{{else}}false{{end}}">{{t "create.reference_mode_none"}}</button>
+                  <button type="button" class="reference-mode-btn{{if ne .CreateReplyToPostID ""}} active{{end}}" data-ref-mode="reply" aria-pressed="{{if ne .CreateReplyToPostID ""}}true{{else}}false{{end}}">{{t "create.reference_mode_reply"}}</button>
+                  <button type="button" class="reference-mode-btn{{if ne .CreateQuotePostID ""}} active{{end}}" data-ref-mode="quote" aria-pressed="{{if ne .CreateQuotePostID ""}}true{{else}}false{{end}}">{{t "create.reference_mode_quote"}}</button>
+                </div>
+                <div class="reference-picker-panel" id="create-reference-panel"{{if and (eq .CreateReplyToPostID "") (eq .CreateQuotePostID "")}} hidden{{end}}>
+                  <div class="reference-selected-card" id="create-reference-selected-card">
+                    <div class="reference-selected-main" id="create-reference-selected">
+                      {{if .CreateInitialReference}}
+                      <div class="reference-selected-meta">
+                        <span class="reference-selected-account">{{.CreateInitialReference.TargetAccount}}</span>
+                        <span class="publication-ref-status{{if .CreateInitialReference.TargetStatusTone}} is-{{.CreateInitialReference.TargetStatusTone}}{{end}}">{{.CreateInitialReference.TargetStatusText}}</span>
+                      </div>
+                      <div class="reference-selected-text">{{.CreateInitialReference.TargetText}}</div>
+                      {{else}}
+                      <div class="reference-empty-target">{{t "create.reference_none_selected"}}</div>
+                      {{end}}
+                    </div>
+                    <button type="button" class="reference-clear-btn" id="create-reference-clear"{{if and (eq .CreateReplyToPostID "") (eq .CreateQuotePostID "")}} hidden{{end}}>{{t "create.reference_clear"}}</button>
+                  </div>
+                  <div class="reference-hint" id="create-reference-hint" hidden></div>
+                  <input type="text" class="reference-search-input" id="create-reference-search" autocomplete="off" placeholder="{{t "create.reference_search_placeholder"}}" aria-label="{{t "create.reference_search_placeholder"}}" />
+                  <div class="reference-candidates-list" id="create-reference-list"></div>
+                </div>
+              </div>
 
               <div class="field create-field create-field-content">
                 <div class="thread-composer">
@@ -4830,6 +5452,12 @@
                         <span class="preview-name">post_flow</span>
                         <span class="preview-handle">@postflow_app</span>
                       </div>
+                      {{if and (eq $index 0) $.CreateInitialReference (eq $.CreateInitialReference.Kind "reply")}}
+                      <div class="preview-ref-reply">
+                        <div class="preview-ref-reply-head"><span>{{$.CreateInitialReference.ActionLabel}}</span></div>
+                        {{if $.CreateInitialReference.TargetText}}<div class="preview-ref-reply-snippet">{{$.CreateInitialReference.TargetText}}</div>{{end}}
+                      </div>
+                      {{end}}
                       <div class="preview-step-text {{if eq $text ""}}is-empty{{end}}">
                         {{if ne $text ""}}{{previewMarkdown $text}}{{else if eq $index 0}}{{t "create.preview_default"}}{{else}}{{t "create.preview_empty_step"}}{{end}}
                       </div>
@@ -4844,6 +5472,12 @@
                           <div class="preview-step-media-fallback">{{ti "create.step_media_count" (len $segment.Media) 4}}</div>
                           {{end}}
                         {{end}}
+                      </div>
+                      {{end}}
+                      {{if and (eq $index 0) $.CreateInitialReference (eq $.CreateInitialReference.Kind "quote")}}
+                      <div class="preview-ref-quote">
+                        <div class="preview-ref-quote-head"><span>{{$.CreateInitialReference.ActionLabel}}</span>{{if $.CreateInitialReference.TargetStatusText}}<span>{{$.CreateInitialReference.TargetStatusText}}</span>{{end}}</div>
+                        {{if $.CreateInitialReference.TargetText}}<div class="preview-ref-quote-text">{{$.CreateInitialReference.TargetText}}</div>{{end}}
                       </div>
                       {{end}}
                       {{if gt $index 0}}
@@ -6166,7 +6800,19 @@
     stepMediaCount: {{toJSON (t "create.step_media_count")}},
     mediaPreview: {{toJSON (t "create.media_preview")}},
     noMediaUploaded: {{toJSON (t "create.no_media_uploaded")}},
-    selectedCount: {{toJSON (t "create.media_picker_selected")}}
+    selectedCount: {{toJSON (t "create.media_picker_selected")}},
+    refQuoteXOnly: {{toJSON (t "create.reference_quote_x_only")}},
+    refNoneSelected: {{toJSON (t "create.reference_none_selected")}},
+    refEmpty: {{toJSON (t "create.reference_empty")}},
+    refUseID: {{toJSON (t "create.reference_use_id")}},
+    refManualTarget: {{toJSON (t "create.reference_manual_target")}},
+    refHintMultiPlatform: {{toJSON (t "create.reference_hint_multi_platform")}},
+    refHintCommentNoMedia: {{toJSON (t "create.reference_hint_comment_no_media")}},
+    refHintDraftTarget: {{toJSON (t "create.reference_hint_draft_target")}},
+    refHintWaitTarget: {{toJSON (t "create.reference_hint_wait_target")}},
+    refPreviewReply: {{toJSON (t "create.reference_preview_reply")}},
+    refPreviewQuote: {{toJSON (t "create.reference_preview_quote")}},
+    refPreviewEmpty: {{toJSON (t "create.reference_preview_empty")}}
   };
   const networkSelectionStorageKey = "postflow.create.selected_account_ids";
   const isEditingPost = (form.dataset.editingPost || "").trim() === "1";
@@ -6186,7 +6832,12 @@
   };
 
   const restorePersistedNetworkSelection = () => {
-    if (isEditingPost || accountSelect.options.length === 0) {
+    const initialReplyInput = document.getElementById("create-reply-to-post-id");
+    const initialQuoteInput = document.getElementById("create-quote-post-id");
+    const hasInitialReference =
+      (initialReplyInput instanceof HTMLInputElement && initialReplyInput.value.trim() !== "") ||
+      (initialQuoteInput instanceof HTMLInputElement && initialQuoteInput.value.trim() !== "");
+    if (isEditingPost || hasInitialReference || accountSelect.options.length === 0) {
       return;
     }
     let stored = [];
@@ -6603,6 +7254,17 @@
   const renderPreviewThread = () => {
     const segments = previewSegmentsData();
     previewThread.innerHTML = "";
+    const selectedOpts = selectedAccountOptions();
+    const primaryOpt = selectedOpts[0] || null;
+    const previewAuthorName = primaryOpt ? String(primaryOpt.dataset.accountName || "").trim() : "";
+    const primaryPlatform = primaryOpt ? String(primaryOpt.dataset.platform || "").trim().toLowerCase() : "";
+    const platformTitle = primaryPlatform === "x"
+      ? "X"
+      : (primaryPlatform === "linkedin" ? "LinkedIn" : (primaryPlatform === "facebook" ? "Facebook" : (primaryPlatform === "instagram" ? "Instagram" : primaryPlatform)));
+    const headName = previewAuthorName || "post_flow";
+    const headHandle = previewAuthorName
+      ? (platformTitle + (selectedOpts.length > 1 ? " +" + String(selectedOpts.length - 1) : ""))
+      : "@postflow_app";
 
     segments.forEach((segment, index) => {
       const article = document.createElement("article");
@@ -6627,7 +7289,7 @@
 
       const head = document.createElement("div");
       head.className = "preview-step-head";
-      head.innerHTML = '<span class="preview-name">post_flow</span><span class="preview-handle">@postflow_app</span>';
+      head.innerHTML = '<span class="preview-name">' + escapeHTML(headName) + '</span><span class="preview-handle">' + escapeHTML(headHandle) + '</span>';
 
       const mediaItems = Array.isArray(segment.media) ? segment.media : [];
 
@@ -6642,11 +7304,19 @@
       }
 
       card.appendChild(head);
+      const previewRef = index === 0 ? activePreviewReference() : null;
+      if (previewRef && previewRef.kind === "reply") {
+        card.appendChild(buildPreviewReferenceNode(previewRef));
+      }
       card.appendChild(textNode);
 
       const mediaNode = buildPreviewMediaNode(mediaItems);
       if (mediaNode instanceof HTMLElement) {
         card.appendChild(mediaNode);
+      }
+
+      if (previewRef && previewRef.kind === "quote") {
+        card.appendChild(buildPreviewReferenceNode(previewRef));
       }
 
       if (index > 0) {
@@ -7969,10 +8639,383 @@
     accountSelect.dispatchEvent(new Event("change", { bubbles: true }));
   });
 
+  const referenceField = document.getElementById("create-reference-field");
+  const replyToInput = document.getElementById("create-reply-to-post-id");
+  const quotePostInput = document.getElementById("create-quote-post-id");
+  const clearRefInput = document.getElementById("create-clear-reference");
+  const refModeButtons = Array.from(document.querySelectorAll("[data-ref-mode]")).filter((node) => node instanceof HTMLButtonElement);
+  const refPanel = document.getElementById("create-reference-panel");
+  const refSelectedBox = document.getElementById("create-reference-selected");
+  const refClearButton = document.getElementById("create-reference-clear");
+  const refHintBox = document.getElementById("create-reference-hint");
+  const refSearchInput = document.getElementById("create-reference-search");
+  const refListBox = document.getElementById("create-reference-list");
+  const referenceCandidatesRaw = {{toJSON .CreateReferenceCandidates}};
+  const referenceCandidates = Array.isArray(referenceCandidatesRaw) ? referenceCandidatesRaw : [];
+  const referenceCandidatesByID = new Map();
+  referenceCandidates.forEach((item) => {
+    if (item && typeof item.id === "string" && item.id.trim() !== "") {
+      referenceCandidatesByID.set(item.id.trim(), item);
+    }
+  });
+  const initialRefView = {{toJSON .CreateInitialReference}};
+  const hadInitialReference = (referenceField?.dataset.hadReference || "").trim() === "1";
+
+  let refMode = "none";
+  let refTargetID = "";
+  if (replyToInput instanceof HTMLInputElement && replyToInput.value.trim() !== "") {
+    refMode = "reply";
+    refTargetID = replyToInput.value.trim();
+  } else if (quotePostInput instanceof HTMLInputElement && quotePostInput.value.trim() !== "") {
+    refMode = "quote";
+    refTargetID = quotePostInput.value.trim();
+  }
+
+  const selectedPlatforms = () => {
+    const seen = new Set();
+    const out = [];
+    selectedAccountOptions().forEach((option) => {
+      const platform = String(option.dataset.platform || "").trim().toLowerCase();
+      if (platform && !seen.has(platform)) {
+        seen.add(platform);
+        out.push(platform);
+      }
+    });
+    return out;
+  };
+
+  const resolveReferenceTarget = (targetID) => {
+    const id = String(targetID || "").trim();
+    if (!id) {
+      return null;
+    }
+    const candidate = referenceCandidatesByID.get(id);
+    if (candidate) {
+      return candidate;
+    }
+    if (initialRefView && String(initialRefView.TargetPostID || "").trim() === id) {
+      return {
+        id,
+        account_label: String(initialRefView.TargetAccount || i18n.refManualTarget),
+        platform: String(initialRefView.TargetPlatform || "").toLowerCase(),
+        status: String(initialRefView.TargetStatus || ""),
+        status_text: String(initialRefView.TargetStatusText || ""),
+        scheduled_label: "",
+        text_preview: String(initialRefView.TargetText || id)
+      };
+    }
+    return {
+      id,
+      account_label: i18n.refManualTarget,
+      platform: "",
+      status: "",
+      status_text: id,
+      scheduled_label: "",
+      text_preview: id
+    };
+  };
+
+  const activePreviewReference = () => {
+    if (refMode !== "reply" && refMode !== "quote") {
+      return null;
+    }
+    if (!refTargetID) {
+      return {
+        kind: refMode,
+        actionLabel: refMode === "quote"
+          ? formatTemplate(i18n.refPreviewQuote, "...")
+          : formatTemplate(i18n.refPreviewReply, "..."),
+        statusText: "",
+        textPreview: i18n.refPreviewEmpty
+      };
+    }
+    const target = resolveReferenceTarget(refTargetID);
+    const targetAccount = target?.account_label || i18n.refManualTarget;
+    return {
+      kind: refMode,
+      actionLabel: refMode === "quote"
+        ? formatTemplate(i18n.refPreviewQuote, targetAccount)
+        : formatTemplate(i18n.refPreviewReply, targetAccount),
+      statusText: String(target?.status_text || ""),
+      textPreview: String(target?.text_preview || refTargetID)
+    };
+  };
+
+  const buildPreviewReferenceNode = (ref) => {
+    const replyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>';
+    const quoteIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>';
+    if (ref.kind === "quote") {
+      const box = document.createElement("div");
+      box.className = "preview-ref-quote";
+      const head = document.createElement("div");
+      head.className = "preview-ref-quote-head";
+      head.innerHTML = '<span class="preview-ref-quote-author">' + quoteIcon + '<span>' + escapeHTML(ref.actionLabel) + '</span></span>' +
+        (ref.statusText ? '<span>' + escapeHTML(ref.statusText) + '</span>' : '');
+      box.appendChild(head);
+      if (ref.textPreview) {
+        const txt = document.createElement("div");
+        txt.className = "preview-ref-quote-text";
+        txt.textContent = ref.textPreview;
+        box.appendChild(txt);
+      }
+      return box;
+    }
+    const box = document.createElement("div");
+    box.className = "preview-ref-reply";
+    const head = document.createElement("div");
+    head.className = "preview-ref-reply-head";
+    head.innerHTML = replyIcon + '<span>' + escapeHTML(ref.actionLabel) + '</span>';
+    box.appendChild(head);
+    if (ref.textPreview) {
+      const snippet = document.createElement("div");
+      snippet.className = "preview-ref-reply-snippet";
+      snippet.textContent = ref.textPreview;
+      box.appendChild(snippet);
+    }
+    return box;
+  };
+
+  const syncReferenceHiddenInputs = () => {
+    if (!(replyToInput instanceof HTMLInputElement) ||
+        !(quotePostInput instanceof HTMLInputElement) ||
+        !(clearRefInput instanceof HTMLInputElement)) {
+      return;
+    }
+    if (refMode === "reply" && refTargetID !== "") {
+      replyToInput.value = refTargetID;
+      quotePostInput.value = "";
+      clearRefInput.value = "";
+      return;
+    }
+    if (refMode === "quote" && refTargetID !== "") {
+      replyToInput.value = "";
+      quotePostInput.value = refTargetID;
+      clearRefInput.value = "";
+      return;
+    }
+    replyToInput.value = "";
+    quotePostInput.value = "";
+    clearRefInput.value = (isEditingPost && hadInitialReference) ? "true" : "";
+  };
+
+  const referenceStatusToneClass = (status) => {
+    switch (String(status || "").trim().toLowerCase()) {
+      case "published":
+        return " is-ok";
+      case "draft":
+        return " is-warn";
+      case "failed":
+      case "canceled":
+      case "missing":
+        return " is-danger";
+      default:
+        return "";
+    }
+  };
+
+  const computeReferenceHint = (platforms, target) => {
+    if (platforms.length > 1) {
+      return { text: i18n.refHintMultiPlatform, warn: true };
+    }
+    if (target && target.status === "draft") {
+      return { text: i18n.refHintDraftTarget, warn: true };
+    }
+    if (refMode === "reply" && platforms.length === 1 && platforms[0] !== "x") {
+      return { text: i18n.refHintCommentNoMedia, warn: false };
+    }
+    const localSched = String(scheduleInput.value || "").trim().replace("T", " ");
+    if (target && target.status === "scheduled" && target.scheduled_label && localSched && target.scheduled_label > localSched) {
+      return { text: formatTemplate(i18n.refHintWaitTarget, target.scheduled_label), warn: false };
+    }
+    return null;
+  };
+
+  const renderReferenceUI = () => {
+    if (!(referenceField instanceof HTMLElement)) {
+      return;
+    }
+    const platforms = selectedPlatforms();
+    const canQuote = platforms.length === 1 && platforms[0] === "x";
+    if (!canQuote && refMode === "quote") {
+      refMode = "none";
+      refTargetID = "";
+    }
+    if (platforms.length === 1 && refTargetID !== "") {
+      const selectedTarget = referenceCandidatesByID.get(refTargetID);
+      if (selectedTarget && selectedTarget.platform && selectedTarget.platform !== platforms[0]) {
+        refTargetID = "";
+      }
+    }
+
+    refModeButtons.forEach((button) => {
+      const mode = (button.dataset.refMode || "").trim();
+      const active = mode === refMode;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      if (mode === "quote") {
+        button.disabled = !canQuote;
+        button.title = canQuote ? "" : i18n.refQuoteXOnly;
+      }
+    });
+
+    if (refPanel instanceof HTMLElement) {
+      refPanel.hidden = refMode === "none";
+    }
+    const target = refTargetID !== "" ? resolveReferenceTarget(refTargetID) : null;
+    if (refSelectedBox instanceof HTMLElement) {
+      if (target) {
+        refSelectedBox.innerHTML =
+          '<div class="reference-selected-meta">' +
+            '<span class="reference-selected-account">' + escapeHTML(target.account_label || i18n.refManualTarget) + '</span>' +
+            (target.status_text ? '<span class="publication-ref-status' + referenceStatusToneClass(target.status) + '">' + escapeHTML(target.status_text) + '</span>' : '') +
+            '<span class="reference-candidate-id">' + escapeHTML(target.id) + '</span>' +
+          '</div>' +
+          '<div class="reference-selected-text">' + escapeHTML(target.text_preview || target.id) + '</div>';
+      } else {
+        refSelectedBox.innerHTML = '<div class="reference-empty-target">' + escapeHTML(i18n.refNoneSelected) + '</div>';
+      }
+    }
+    if (refClearButton instanceof HTMLButtonElement) {
+      refClearButton.hidden = refTargetID === "";
+    }
+
+    if (refHintBox instanceof HTMLElement) {
+      const hint = refMode === "none" ? null : computeReferenceHint(platforms, target);
+      if (hint) {
+        refHintBox.hidden = false;
+        refHintBox.textContent = hint.text;
+        refHintBox.classList.toggle("is-warn", Boolean(hint.warn));
+      } else {
+        refHintBox.hidden = true;
+        refHintBox.textContent = "";
+        refHintBox.classList.remove("is-warn");
+      }
+    }
+
+    if (refListBox instanceof HTMLElement && refMode !== "none") {
+      const rawQuery = refSearchInput instanceof HTMLInputElement ? refSearchInput.value.trim() : "";
+      const query = rawQuery.toLowerCase();
+      const filtered = referenceCandidates.filter((item) => {
+        if (!item) {
+          return false;
+        }
+        if (platforms.length > 1) {
+          return false;
+        }
+        if (platforms.length === 1 && String(item.platform || "").toLowerCase() !== platforms[0]) {
+          return false;
+        }
+        if (!query) {
+          return true;
+        }
+        return (
+          String(item.id || "").toLowerCase().includes(query) ||
+          String(item.account_label || "").toLowerCase().includes(query) ||
+          String(item.text_preview || "").toLowerCase().includes(query) ||
+          String(item.status_text || "").toLowerCase().includes(query)
+        );
+      });
+
+      refListBox.innerHTML = "";
+      const appendCandidateButton = (item, labelOverride) => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "reference-candidate-row" + (item.id === refTargetID ? " is-selected" : "");
+        row.setAttribute("data-ref-candidate-id", item.id);
+        row.innerHTML =
+          '<div class="reference-candidate-top">' +
+            '<span class="reference-candidate-author">' +
+              platformIconSVG(item.platform || platforms[0] || "default") +
+              '<span>' + escapeHTML(labelOverride || item.account_label || item.id) + '</span>' +
+            '</span>' +
+            '<span class="publication-ref-head-meta">' +
+              (item.status_text ? '<span class="publication-ref-status' + referenceStatusToneClass(item.status) + '">' + escapeHTML(item.status_text) + '</span>' : '') +
+              '<span class="reference-candidate-id">' + escapeHTML(item.id) + '</span>' +
+            '</span>' +
+          '</div>' +
+          '<div class="reference-candidate-preview">' + escapeHTML(item.text_preview || item.id) + '</div>';
+        refListBox.appendChild(row);
+      };
+
+      if (rawQuery.startsWith("pst_") && !filtered.some((item) => String(item.id || "").toLowerCase() === query)) {
+        appendCandidateButton({
+          id: rawQuery,
+          platform: platforms[0] || "",
+          account_label: i18n.refManualTarget,
+          status: "",
+          status_text: "",
+          text_preview: formatTemplate(i18n.refUseID, rawQuery)
+        }, formatTemplate(i18n.refUseID, rawQuery));
+      }
+
+      if (filtered.length === 0 && !rawQuery.startsWith("pst_")) {
+        const empty = document.createElement("div");
+        empty.className = "reference-list-empty";
+        empty.textContent = i18n.refEmpty;
+        refListBox.appendChild(empty);
+      } else {
+        filtered.slice(0, 60).forEach((item) => appendCandidateButton(item));
+      }
+    }
+
+    syncReferenceHiddenInputs();
+    renderPreviewThread();
+  };
+
+  refModeButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const nextMode = (button.dataset.refMode || "").trim();
+      if (!nextMode || button.disabled) {
+        return;
+      }
+      if (nextMode === "none") {
+        refMode = "none";
+        refTargetID = "";
+      } else {
+        refMode = nextMode;
+      }
+      renderReferenceUI();
+    });
+  });
+
+  refClearButton?.addEventListener("click", () => {
+    refTargetID = "";
+    refMode = "none";
+    renderReferenceUI();
+  });
+
+  refSearchInput?.addEventListener("input", () => {
+    renderReferenceUI();
+  });
+
+  refListBox?.addEventListener("click", (event) => {
+    const node = event.target instanceof Element ? event.target.closest("[data-ref-candidate-id]") : null;
+    if (!(node instanceof HTMLButtonElement)) {
+      return;
+    }
+    const nextID = (node.getAttribute("data-ref-candidate-id") || "").trim();
+    if (!nextID) {
+      return;
+    }
+    refTargetID = nextID;
+    if (refMode === "none") {
+      refMode = "reply";
+    }
+    renderReferenceUI();
+  });
+
   accountSelect.addEventListener("change", () => {
     syncNetworkSelection();
     updateCharCount();
     persistNetworkSelection();
+    renderReferenceUI();
+  });
+
+  scheduleInput.addEventListener("input", () => {
+    renderReferenceUI();
+  });
+  scheduleInput.addEventListener("change", () => {
+    renderReferenceUI();
   });
 
   textInput.addEventListener("input", () => {
@@ -7984,6 +9027,7 @@
 
   form.addEventListener("submit", (event) => {
     syncSegmentsPayload();
+    syncReferenceHiddenInputs();
     if (uploadInFlight > 0) {
       event.preventDefault();
       setNotice(i18n.waitUploads, "error");
@@ -8009,6 +9053,7 @@
   syncHiddenMediaInputs();
   renderMediaList();
   syncNetworkSelection();
+  renderReferenceUI();
   syncComposerTextareaHeights();
   syncPreviewCardTop();
   window.addEventListener("resize", () => {

@@ -90,6 +90,8 @@ func groupPublicationThreads(
 					StepCount:        len(thread),
 					FollowUpSteps:    followUps,
 					MediaCount:       mediaCount,
+					ReplyToPostID:    ptrStringValue(root.ReplyToPostID),
+					QuotePostID:      ptrStringValue(root.QuotePostID),
 				},
 				platformSet:        make(map[domain.Platform]struct{}, 4),
 				accountSet:         make(map[string]struct{}, 4),
@@ -400,6 +402,12 @@ func groupCalendarEventsFromPublicationGroups(groups []publicationGroupItem) []c
 			continue
 		}
 		statusClass, statusLabel, statusKey := calendarStatusMetaFromGroup(group.StatusKey)
+		var refKind, refBadge, refTooltip string
+		if group.Reference != nil {
+			refKind = group.Reference.Kind
+			refBadge = group.Reference.ShortBadge
+			refTooltip = strings.TrimSpace(group.Reference.ActionLabel + " · " + group.Reference.TargetText)
+		}
 		out = append(out, calendarEvent{
 			TimeLabel:     group.ScheduledAt.Format("15:04"),
 			StatusClass:   statusClass,
@@ -407,6 +415,9 @@ func groupCalendarEventsFromPublicationGroups(groups []publicationGroupItem) []c
 			StatusKey:     statusKey,
 			TextPreview:   compactCalendarPreview(group.Text),
 			ThreadLabel:   group.ThreadLabel,
+			RefKind:       refKind,
+			RefBadge:      refBadge,
+			RefTooltip:    refTooltip,
 			Platform:      group.PrimaryPlatform,
 			Platforms:     append([]domain.Platform(nil), group.Platforms...),
 			PostCount:     group.PostCount,

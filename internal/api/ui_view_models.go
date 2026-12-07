@@ -42,6 +42,9 @@ type calendarEvent struct {
 	StatusKey     string
 	TextPreview   string
 	ThreadLabel   string
+	RefKind       string
+	RefBadge      string
+	RefTooltip    string
 	Platform      domain.Platform
 	Platforms     []domain.Platform
 	PostCount     int
@@ -95,6 +98,34 @@ type publicationPlatformLink struct {
 	LinkTargets []publicationNetworkTarget
 }
 
+type publicationReferenceView struct {
+	Kind             string
+	BadgeLabel       string
+	ShortBadge       string
+	ActionLabel      string
+	TargetPostID     string
+	TargetPlatform   domain.Platform
+	TargetAccount    string
+	TargetText       string
+	TargetStatus     string
+	TargetStatusText string
+	TargetStatusTone string
+	TargetURL        string
+}
+
+type createReferenceCandidate struct {
+	ID             string `json:"id"`
+	AccountID      string `json:"account_id"`
+	AccountLabel   string `json:"account_label"`
+	Platform       string `json:"platform"`
+	Status         string `json:"status"`
+	StatusText     string `json:"status_text"`
+	ScheduledAt    string `json:"scheduled_at,omitempty"`
+	ScheduledLabel string `json:"scheduled_label,omitempty"`
+	TextPreview    string `json:"text_preview"`
+	PublishedURL   string `json:"published_url,omitempty"`
+}
+
 type publicationGroupItem struct {
 	PrimaryPostID    string
 	PostIDs          []string
@@ -103,6 +134,8 @@ type publicationGroupItem struct {
 	MultiPlatform    bool
 	Platforms        []domain.Platform
 	AccountIDs       []string
+	AccountLabel     string
+	ShowAccountLabel bool
 	PostCount        int
 	ScheduledAt      time.Time
 	ScheduledAtLabel string
@@ -113,6 +146,9 @@ type publicationGroupItem struct {
 	FollowUpSteps    []publicationStepPreview
 	MediaCount       int
 	StatusKey        string
+	ReplyToPostID    string
+	QuotePostID      string
+	Reference        *publicationReferenceView
 	DeadLetterIDs    []string
 	DeadLetterIDsCSV string
 	Attempts         int
@@ -179,6 +215,13 @@ type pageData struct {
 	CreateAccountID             string
 	CreateAccountIDs            []string
 	EditPostIDs                 []string
+	DuplicatePlatforms          map[domain.Platform]bool
+	CreateReplyToPostID         string
+	CreateQuotePostID           string
+	CreateClearReference        bool
+	CreateHadReference          bool
+	CreateReferenceCandidates   []createReferenceCandidate
+	CreateInitialReference      *publicationReferenceView
 	CreateText                  string
 	CreateScheduledLocal        string
 	CreateError                 string

@@ -562,3 +562,90 @@ func TestUpdateEditableWithReferencePreservesSwitchesAndClears(t *testing.T) {
 		t.Fatalf("expected cleared refs, got reply=%+v quote=%+v", got.ReplyToPostID, got.QuotePostID)
 	}
 }
+
+func TestListReferenceCandidatesFiltersAndLimits(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "ref-candidates.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer store.Close()
+
+	ctx := context.Background()
+	acc := createTestAccount(t, store, domain.PlatformX)
+	later := time.Now().UTC().Add(45 * time.Minute)
+
+	sched, err := store.CreatePost(ctx, CreatePostParams{Post: domain.Post{AccountID: acc.ID, Text: "scheduled target", Status: domain.PostStatusScheduled, ScheduledAt: later, MaxAttempts: 3}})
+	if err != nil {
+		t.Fatalf("create scheduled: %v", err)
+	}
+	pubing, err := store.CreatePost(ctx, CreatePostParams{Post: domain.Post{AccountID: acc.ID, Text: "publishing target", Status: domain.PostStatusScheduled, ScheduledAt: later.Add(time.Minute), MaxAttempts: 3}})
+	if err != nil {
+		t.Fatalf("create publishing: %v", err)
+	}
+	if _, err := store.db.ExecContext(ctx, `UPDATE posts SET status = ? WHERE id = ?`, domain.PostStatusPublishing, pubing.Post.ID); err != nil {
+		t.Fatalf("mark publishing: %v", err)
+	}
+	pubOK, err := store.CreatePost(ctx, CreatePostParams{Post: domain.Post{AccountID: acc.ID, Text: "published with external id", Status: domain.PostStatusScheduled, ScheduledAt: later, MaxAttempts: 3}})
+	if err != nil {
+		t.Fatalf("create pubOK: %v", err)
+	}
+	if err := store.MarkPublished(ctx, pubOK.Post.ID, "ext_ok_1", "https://x.com/a/status/ext_ok_1"); err != nil {
+		t.Fatalf("mark pubOK published: %v", err)
+	}
+	pubNoExt, err := store.CreatePost(ctx, CreatePostParams{Post: domain.Post{AccountID: acc.ID, Text: "published without external id", Status: domain.PostStatusScheduled, ScheduledAt: later, MaxAttempts: 3}})
+	if err != nil {
+		t.Fatalf("create pubNoExt: %v", err)
+	}
+	if err := store.MarkPublished(ctx, pubNoExt.Post.ID, "", ""); err != nil {
+		t.Fatalf("mark pubNoExt published: %v", err)
+	}
+	draftPost, err := store.CreatePost(ctx, CreatePostParams{Post: domain.Post{AccountID: acc.ID, Text: "draft target", Status: domain.PostStatusDraft, MaxAttempts: 3}})
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	canceledPost, err := store.CreatePost(ctx, CreatePostParams{Post: domain.Post{AccountID: acc.ID, Text: "canceled target", Status: domain.PostStatusScheduled, ScheduledAt: later, MaxAttempts: 3}})
+	if err != nil {
+		t.Fatalf("create canceled: %v", err)
+	}
+	if err := store.CancelPost(ctx, canceledPost.Post.ID); err != nil {
+		t.Fatalf("cancel post: %v", err)
+	}
+	failedPost, err := store.CreatePost(ctx, CreatePostParams{Post: domain.Post{AccountID: acc.ID, Text: "failed target", Status: domain.PostStatusScheduled, ScheduledAt: later, MaxAttempts: 1}})
+	if err != nil {
+		t.Fatalf("create failed: %v", err)
+	}
+	if err := store.RecordPublishFailure(ctx, failedPost.Post.ID, errors.New("boom"), time.Second); err != nil {
+		t.Fatalf("fail post: %v", err)
+	}
+
+	got, err := store.ListReferenceCandidates(ctx, 0)
+	if err != nil {
+		t.Fatalf("ListReferenceCandidates: %v", err)
+	}
+	gotIDs := make(map[string]bool, len(got))
+	for _, post := range got {
+		gotIDs[post.ID] = true
+	}
+	for _, wantID := range []string{sched.Post.ID, pubing.Post.ID, pubOK.Post.ID, draftPost.Post.ID} {
+		if !gotIDs[wantID] {
+			t.Fatalf("expected candidate %s to be returned, got=%v", wantID, gotIDs)
+		}
+	}
+	for _, skipID := range []string{pubNoExt.Post.ID, canceledPost.Post.ID, failedPost.Post.ID} {
+		if gotIDs[skipID] {
+			t.Fatalf("did not expect excluded candidate %s to be returned", skipID)
+		}
+	}
+
+	if got[0].ID != sched.Post.ID || got[1].ID != pubing.Post.ID || got[2].ID != pubOK.Post.ID || got[3].ID != draftPost.Post.ID {
+		t.Fatalf("unexpected candidate status order: %+v", []string{got[0].ID, got[1].ID, got[2].ID, got[3].ID})
+	}
+
+	limited, err := store.ListReferenceCandidates(ctx, 2)
+	if err != nil {
+		t.Fatalf("ListReferenceCandidates limited: %v", err)
+	}
+	if len(limited) != 2 {
+		t.Fatalf("expected 2 limited candidates, got %d", len(limited))
+	}
+}
