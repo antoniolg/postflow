@@ -15,6 +15,8 @@ type parityThreadPost struct {
 	ThreadPosition int    `json:"thread_position,omitempty"`
 	ParentPostID   string `json:"parent_post_id,omitempty"`
 	RootPostID     string `json:"root_post_id,omitempty"`
+	ReplyToPostID  string `json:"reply_to_post_id,omitempty"`
+	QuotePostID    string `json:"quote_post_id,omitempty"`
 }
 
 type parityPublicationSegment struct {
@@ -31,6 +33,8 @@ type parityScheduledPublication struct {
 	Platform      string                     `json:"platform"`
 	Status        string                     `json:"status"`
 	ThreadGroupID string                     `json:"thread_group_id,omitempty"`
+	ReplyToPostID string                     `json:"reply_to_post_id,omitempty"`
+	QuotePostID   string                     `json:"quote_post_id,omitempty"`
 	SegmentCount  int                        `json:"segment_count"`
 	MediaCount    int                        `json:"media_count"`
 	HasMedia      bool                       `json:"has_media"`
@@ -241,6 +245,8 @@ func decodeMCPPublication(obj map[string]any) parityScheduledPublication {
 		Platform:      strings.TrimSpace(stringValue(obj, "platform")),
 		Status:        strings.TrimSpace(stringValue(obj, "status")),
 		ThreadGroupID: strings.TrimSpace(stringValue(obj, "thread_group_id")),
+		ReplyToPostID: strings.TrimSpace(stringValue(obj, "reply_to_post_id")),
+		QuotePostID:   strings.TrimSpace(stringValue(obj, "quote_post_id")),
 		SegmentCount:  intValue(obj, "segment_count"),
 		MediaCount:    intValue(obj, "media_count"),
 	}
@@ -271,6 +277,8 @@ func decodeMCPThreadPost(obj map[string]any) parityThreadPost {
 		ThreadPosition: intValue(obj, "thread_position"),
 		ParentPostID:   strings.TrimSpace(stringValue(obj, "parent_post_id")),
 		RootPostID:     strings.TrimSpace(stringValue(obj, "root_post_id")),
+		ReplyToPostID:  strings.TrimSpace(stringValue(obj, "reply_to_post_id")),
+		QuotePostID:    strings.TrimSpace(stringValue(obj, "quote_post_id")),
 	}
 }
 

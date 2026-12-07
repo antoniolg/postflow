@@ -131,7 +131,7 @@ func (s Server) newMCPHandler() http.Handler {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "postflow_create_post",
-		Description: "Create a post or thread as draft (no scheduled_at) or scheduled (with scheduled_at).",
+		Description: "Create a post or thread as draft (no scheduled_at) or scheduled (with scheduled_at). Supports cross-account reply_to_post_id or quote_post_id (X only for quotes).",
 		Annotations: &mcp.ToolAnnotations{
 			IdempotentHint: false,
 		},
@@ -155,7 +155,7 @@ func (s Server) newMCPHandler() http.Handler {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "postflow_edit_post",
-		Description: "Edit a single post or replace an editable thread via segments, plus optional intent/scheduled date.",
+		Description: "Edit a single post or replace an editable thread via segments, plus optional intent/scheduled date and reply_to_post_id/quote_post_id/clear_reference.",
 		Annotations: &mcp.ToolAnnotations{
 			IdempotentHint: false,
 		},
@@ -171,7 +171,7 @@ func (s Server) newMCPHandler() http.Handler {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "postflow_validate_post",
-		Description: "Validate a post or thread payload without creating it.",
+		Description: "Validate a post or thread payload (including optional reply_to_post_id or quote_post_id) without creating it.",
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:   true,
 			IdempotentHint: true,
@@ -312,17 +312,21 @@ type mcpCreatePostInput struct {
 	ScheduledAt    string                  `json:"scheduled_at,omitempty" jsonschema:"RFC3339 or datetime-local value. Empty means draft."`
 	MediaIDs       []string                `json:"media_ids,omitempty" jsonschema:"Existing media IDs to attach."`
 	Segments       []mcpThreadSegmentInput `json:"segments,omitempty" jsonschema:"Optional thread segments [{text, media_ids}] where first segment is the root post."`
+	ReplyToPostID  string                  `json:"reply_to_post_id,omitempty" jsonschema:"Optional target PostFlow post ID to reply/comment to (same platform)."`
+	QuotePostID    string                  `json:"quote_post_id,omitempty" jsonschema:"Optional target PostFlow post ID to quote (X only)."`
 	MaxAttempts    int                     `json:"max_attempts,omitempty" jsonschema:"Max publish retries. Default from server config."`
 	IdempotencyKey string                  `json:"idempotency_key,omitempty" jsonschema:"Optional idempotency key (max 128 chars)."`
 }
 
 type mcpValidatePostInput struct {
-	AccountID   string                  `json:"account_id" jsonschema:"Target connected account ID."`
-	Text        string                  `json:"text" jsonschema:"Post text content."`
-	ScheduledAt string                  `json:"scheduled_at,omitempty" jsonschema:"RFC3339 value. Empty means draft."`
-	MediaIDs    []string                `json:"media_ids,omitempty" jsonschema:"Existing media IDs to validate."`
-	Segments    []mcpThreadSegmentInput `json:"segments,omitempty" jsonschema:"Optional thread segments [{text, media_ids}] where first segment is the root post."`
-	MaxAttempts int                     `json:"max_attempts,omitempty" jsonschema:"Max publish retries. Default from server config."`
+	AccountID     string                  `json:"account_id" jsonschema:"Target connected account ID."`
+	Text          string                  `json:"text" jsonschema:"Post text content."`
+	ScheduledAt   string                  `json:"scheduled_at,omitempty" jsonschema:"RFC3339 value. Empty means draft."`
+	MediaIDs      []string                `json:"media_ids,omitempty" jsonschema:"Existing media IDs to validate."`
+	Segments      []mcpThreadSegmentInput `json:"segments,omitempty" jsonschema:"Optional thread segments [{text, media_ids}] where first segment is the root post."`
+	ReplyToPostID string                  `json:"reply_to_post_id,omitempty" jsonschema:"Optional target PostFlow post ID to reply/comment to (same platform)."`
+	QuotePostID   string                  `json:"quote_post_id,omitempty" jsonschema:"Optional target PostFlow post ID to quote (X only)."`
+	MaxAttempts   int                     `json:"max_attempts,omitempty" jsonschema:"Max publish retries. Default from server config."`
 }
 
 type mcpThreadSegmentInput struct {
@@ -346,6 +350,8 @@ type mcpPostSummary struct {
 	ThreadPosition int    `json:"thread_position,omitempty"`
 	ParentPostID   string `json:"parent_post_id,omitempty"`
 	RootPostID     string `json:"root_post_id,omitempty"`
+	ReplyToPostID  string `json:"reply_to_post_id,omitempty"`
+	QuotePostID    string `json:"quote_post_id,omitempty"`
 }
 
 type mcpListScheduleOutput struct {
@@ -364,6 +370,8 @@ type mcpScheduledPublication struct {
 	Platform      string                        `json:"platform"`
 	Status        string                        `json:"status"`
 	ScheduledAt   string                        `json:"scheduled_at,omitempty"`
+	ReplyToPostID string                        `json:"reply_to_post_id,omitempty"`
+	QuotePostID   string                        `json:"quote_post_id,omitempty"`
 	SegmentCount  int                           `json:"segment_count"`
 	MediaCount    int                           `json:"media_count"`
 	HasMedia      bool                          `json:"has_media"`
@@ -565,6 +573,8 @@ func (s Server) mcpCreatePostTool(ctx context.Context, _ *mcp.CallToolRequest, i
 		Segments:       toAppSegments(segments),
 		MaxAttempts:    in.MaxAttempts,
 		IdempotencyKey: strings.TrimSpace(in.IdempotencyKey),
+		ReplyToPostID:  strings.TrimSpace(in.ReplyToPostID),
+		QuotePostID:    strings.TrimSpace(in.QuotePostID),
 	})
 	if err != nil {
 		return nil, mcpCreatePostOutput{}, err
@@ -602,12 +612,14 @@ func (s Server) mcpCreatePostTool(ctx context.Context, _ *mcp.CallToolRequest, i
 func (s Server) mcpValidatePostTool(ctx context.Context, _ *mcp.CallToolRequest, in mcpValidatePostInput) (*mcp.CallToolResult, mcpValidatePostOutput, error) {
 	segments := normalizeMCPThreadSegments(in.Segments)
 	out, err := s.validatePost(ctx, validatePostInput{
-		AccountID:   strings.TrimSpace(in.AccountID),
-		Text:        strings.TrimSpace(in.Text),
-		ScheduledAt: strings.TrimSpace(in.ScheduledAt),
-		MediaIDs:    cleanMCPMediaIDs(in.MediaIDs),
-		Segments:    segments,
-		MaxAttempts: in.MaxAttempts,
+		AccountID:     strings.TrimSpace(in.AccountID),
+		Text:          strings.TrimSpace(in.Text),
+		ScheduledAt:   strings.TrimSpace(in.ScheduledAt),
+		MediaIDs:      cleanMCPMediaIDs(in.MediaIDs),
+		Segments:      segments,
+		ReplyToPostID: strings.TrimSpace(in.ReplyToPostID),
+		QuotePostID:   strings.TrimSpace(in.QuotePostID),
+		MaxAttempts:   in.MaxAttempts,
 	})
 	if err != nil {
 		return nil, mcpValidatePostOutput{}, err
@@ -673,6 +685,14 @@ func toMCPPostSummary(post domain.Post) mcpPostSummary {
 	if post.RootPostID != nil {
 		rootPostID = strings.TrimSpace(*post.RootPostID)
 	}
+	replyToPostID := ""
+	if post.ReplyToPostID != nil {
+		replyToPostID = strings.TrimSpace(*post.ReplyToPostID)
+	}
+	quotePostID := ""
+	if post.QuotePostID != nil {
+		quotePostID = strings.TrimSpace(*post.QuotePostID)
+	}
 	return mcpPostSummary{
 		ID:             post.ID,
 		AccountID:      post.AccountID,
@@ -689,6 +709,8 @@ func toMCPPostSummary(post domain.Post) mcpPostSummary {
 		ThreadPosition: post.ThreadPosition,
 		ParentPostID:   parentPostID,
 		RootPostID:     rootPostID,
+		ReplyToPostID:  replyToPostID,
+		QuotePostID:    quotePostID,
 	}
 }
 
@@ -701,6 +723,8 @@ func toMCPScheduledPublication(item postsapp.ScheduledPublication) mcpScheduledP
 		Platform:      string(item.Platform),
 		Status:        string(item.Status),
 		ScheduledAt:   formatMCPTime(item.ScheduledAt),
+		ReplyToPostID: strings.TrimSpace(item.ReplyToPostID),
+		QuotePostID:   strings.TrimSpace(item.QuotePostID),
 		SegmentCount:  item.SegmentCount,
 		MediaCount:    item.MediaCount,
 		HasMedia:      item.HasMedia,

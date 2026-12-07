@@ -15,15 +15,17 @@ import (
 )
 
 type createPostRequest struct {
-	AccountID   string              `json:"account_id"`
-	AccountIDs  []string            `json:"account_ids"`
-	Text        string              `json:"text"`
-	ScheduledAt string              `json:"scheduled_at"`
-	MediaIDs    []string            `json:"media_ids"`
-	Segments    []createPostSegment `json:"segments"`
-	MaxAttempts int                 `json:"max_attempts"`
-	Intent      string              `json:"intent"`
-	ReturnTo    string              `json:"return_to"`
+	AccountID     string              `json:"account_id"`
+	AccountIDs    []string            `json:"account_ids"`
+	Text          string              `json:"text"`
+	ScheduledAt   string              `json:"scheduled_at"`
+	MediaIDs      []string            `json:"media_ids"`
+	Segments      []createPostSegment `json:"segments"`
+	ReplyToPostID string              `json:"reply_to_post_id"`
+	QuotePostID   string              `json:"quote_post_id"`
+	MaxAttempts   int                 `json:"max_attempts"`
+	Intent        string              `json:"intent"`
+	ReturnTo      string              `json:"return_to"`
 }
 
 type createPostSegment struct {
@@ -113,6 +115,8 @@ func (s Server) handleCreatePost(w http.ResponseWriter, r *http.Request) {
 		Segments:       segments,
 		MaxAttempts:    req.MaxAttempts,
 		IdempotencyKey: idempotencyKey,
+		ReplyToPostID:  strings.TrimSpace(req.ReplyToPostID),
+		QuotePostID:    strings.TrimSpace(req.QuotePostID),
 	})
 	if err != nil {
 		status, message := mapCreatePostError(err, fromForm)
@@ -454,6 +458,10 @@ func (s Server) handleScheduleDraftPost(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, errors.New("scheduled_at is required"))
 		return
 	}
+	if postsapp.IsValidationError(err) {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusConflict, err)
 		return
@@ -483,6 +491,10 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 	}
 	text := strings.TrimSpace(r.FormValue("text"))
 	intent := strings.ToLower(strings.TrimSpace(r.FormValue("intent")))
+	replyToPostID := strings.TrimSpace(r.FormValue("reply_to_post_id"))
+	quotePostID := strings.TrimSpace(r.FormValue("quote_post_id"))
+	clearReferenceRaw := strings.TrimSpace(r.FormValue("clear_reference"))
+	clearReference := strings.EqualFold(clearReferenceRaw, "true") || clearReferenceRaw == "1"
 	scheduledAtRaw := strings.TrimSpace(r.FormValue("scheduled_at"))
 	var reqSegments []createPostSegment
 	var mediaIDs []string
@@ -534,6 +546,9 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 			ScheduledAtLocal string              `json:"scheduled_at_local"`
 			MediaIDs         []string            `json:"media_ids"`
 			Segments         []createPostSegment `json:"segments"`
+			ReplyToPostID    string              `json:"reply_to_post_id"`
+			QuotePostID      string              `json:"quote_post_id"`
+			ClearReference   bool                `json:"clear_reference"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err == nil {
 			if text == "" {
@@ -541,6 +556,15 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 			}
 			if intent == "" {
 				intent = strings.ToLower(strings.TrimSpace(body.Intent))
+			}
+			if replyToPostID == "" {
+				replyToPostID = strings.TrimSpace(body.ReplyToPostID)
+			}
+			if quotePostID == "" {
+				quotePostID = strings.TrimSpace(body.QuotePostID)
+			}
+			if !clearReference {
+				clearReference = body.ClearReference
 			}
 			if len(accountIDs) == 0 {
 				accountIDs = normalizeIDList(body.AccountIDs)
@@ -602,14 +626,17 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 		Registry: s.providerRegistry(),
 	}
 	posts, err := svc.UpdateEditableMany(r.Context(), postsapp.EditInput{
-		PostID:       postID,
-		PostIDs:      postIDs,
-		Text:         text,
-		Intent:       intent,
-		ScheduledAt:  scheduledAt,
-		MediaIDs:     mediaIDs,
-		ReplaceMedia: replaceMedia,
-		Segments:     segments,
+		PostID:         postID,
+		PostIDs:        postIDs,
+		Text:           text,
+		Intent:         intent,
+		ScheduledAt:    scheduledAt,
+		MediaIDs:       mediaIDs,
+		ReplaceMedia:   replaceMedia,
+		Segments:       segments,
+		ReplyToPostID:  replyToPostID,
+		QuotePostID:    quotePostID,
+		ClearReference: clearReference,
 	}, time.Now)
 	if errors.Is(err, postsapp.ErrScheduledAtNeeded) {
 		if fromForm {
@@ -624,6 +651,10 @@ func (s Server) handleEditPost(w http.ResponseWriter, r *http.Request) {
 		if fromForm {
 			redirectURL := createViewURL(postID, text, scheduledAtRaw, returnTo, err.Error(), "")
 			http.Redirect(w, r, appendSelectionQueryValues(redirectURL, accountIDs, postIDs), http.StatusSeeOther)
+			return
+		}
+		if postsapp.IsValidationError(err) {
+			writeError(w, http.StatusBadRequest, err)
 			return
 		}
 		writeError(w, http.StatusConflict, err)

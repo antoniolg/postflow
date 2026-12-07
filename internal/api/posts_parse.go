@@ -35,6 +35,8 @@ func parseCreatePostRequest(r *http.Request) (createPostRequest, bool, error) {
 			return createPostRequest{}, false, fmt.Errorf("invalid json body: %w", err)
 		}
 		req.Segments = normalizeRequestSegments(req.Segments)
+		req.ReplyToPostID = strings.TrimSpace(req.ReplyToPostID)
+		req.QuotePostID = strings.TrimSpace(req.QuotePostID)
 		normalizedIDs := make([]string, 0, len(req.AccountIDs))
 		for _, rawID := range req.AccountIDs {
 			id := strings.TrimSpace(rawID)
@@ -58,10 +60,12 @@ func parseCreatePostRequest(r *http.Request) (createPostRequest, bool, error) {
 		return createPostRequest{}, true, fmt.Errorf("invalid form body: %w", err)
 	}
 	req := createPostRequest{
-		AccountID: strings.TrimSpace(r.FormValue("account_id")),
-		Text:      strings.TrimSpace(r.FormValue("text")),
-		Intent:    strings.ToLower(strings.TrimSpace(r.FormValue("intent"))),
-		ReturnTo:  strings.TrimSpace(r.FormValue("return_to")),
+		AccountID:     strings.TrimSpace(r.FormValue("account_id")),
+		Text:          strings.TrimSpace(r.FormValue("text")),
+		ReplyToPostID: strings.TrimSpace(r.FormValue("reply_to_post_id")),
+		QuotePostID:   strings.TrimSpace(r.FormValue("quote_post_id")),
+		Intent:        strings.ToLower(strings.TrimSpace(r.FormValue("intent"))),
+		ReturnTo:      strings.TrimSpace(r.FormValue("return_to")),
 	}
 	for _, rawID := range r.Form["account_ids"] {
 		id := strings.TrimSpace(rawID)

@@ -49,6 +49,8 @@ type postDTO struct {
 	ThreadPosition int    `json:"thread_position,omitempty"`
 	ParentPostID   string `json:"parent_post_id,omitempty"`
 	RootPostID     string `json:"root_post_id,omitempty"`
+	ReplyToPostID  string `json:"reply_to_post_id,omitempty"`
+	QuotePostID    string `json:"quote_post_id,omitempty"`
 }
 
 type publicationDTO struct {
@@ -59,6 +61,8 @@ type publicationDTO struct {
 	Platform      string                  `json:"platform"`
 	Status        string                  `json:"status"`
 	ScheduledAt   string                  `json:"scheduled_at"`
+	ReplyToPostID string                  `json:"reply_to_post_id,omitempty"`
+	QuotePostID   string                  `json:"quote_post_id,omitempty"`
 	SegmentCount  int                     `json:"segment_count"`
 	MediaCount    int                     `json:"media_count"`
 	HasMedia      bool                    `json:"has_media"`
@@ -233,7 +237,7 @@ func runSchedule(ctx context.Context, client *APIClient, cfg config, args []stri
 			fmt.Fprintf(stdout, "to:   %s\n", out.To)
 			fmt.Fprintf(stdout, "items: %d\n", len(out.Items))
 			for _, item := range out.Items {
-				fmt.Fprintf(stdout, "- [%s] %s %s · %s\n", item.Status, item.ScheduledAt, item.ID, oneLine(item.Text, 90))
+				fmt.Fprintf(stdout, "- [%s] %s %s · %s%s\n", item.Status, item.ScheduledAt, item.ID, oneLine(item.Text, 90), formatReferenceSuffix(item.ReplyToPostID, item.QuotePostID))
 			}
 		})
 		return 0
@@ -249,7 +253,7 @@ func runSchedule(ctx context.Context, client *APIClient, cfg config, args []stri
 		fmt.Fprintf(stdout, "to:   %s\n", out.To)
 		fmt.Fprintf(stdout, "items: %d\n", len(out.Items))
 		for _, item := range out.Items {
-			fmt.Fprintf(stdout, "- [%s] %s %s %s · %d segments · media=%d\n", item.Status, item.ScheduledAt, item.Platform, item.PublicationID, item.SegmentCount, item.MediaCount)
+			fmt.Fprintf(stdout, "- [%s] %s %s %s · %d segments · media=%d%s\n", item.Status, item.ScheduledAt, item.Platform, item.PublicationID, item.SegmentCount, item.MediaCount, formatReferenceSuffix(item.ReplyToPostID, item.QuotePostID))
 		}
 	})
 	return 0
@@ -288,11 +292,15 @@ func runPostsCreate(ctx context.Context, client *APIClient, cfg config, args []s
 	var maxAttempts int
 	var idempotencyKey string
 	var segmentsJSON string
+	var replyToPostID string
+	var quotePostID string
 	var mediaIDs stringListFlag
 	fs.StringVar(&accountID, "account-id", "", "Target account ID")
 	fs.StringVar(&text, "text", "", "Post content")
 	fs.StringVar(&scheduledAt, "scheduled-at", "", "Scheduled datetime (RFC3339)")
 	fs.StringVar(&segmentsJSON, "segments-json", "", "Thread segments JSON: [{\"text\":\"...\",\"media_ids\":[\"med_x\"]}]")
+	fs.StringVar(&replyToPostID, "reply-to-post-id", "", "Target PostFlow post ID to reply/comment to")
+	fs.StringVar(&quotePostID, "quote-post-id", "", "Target PostFlow post ID to quote (X only)")
 	fs.IntVar(&maxAttempts, "max-attempts", 0, "Max publish retries")
 	fs.StringVar(&idempotencyKey, "idempotency-key", "", "Idempotency key")
 	fs.Var(&mediaIDs, "media-id", "Media ID (repeatable)")
@@ -316,6 +324,12 @@ func runPostsCreate(ctx context.Context, client *APIClient, cfg config, args []s
 		"account_id": strings.TrimSpace(accountID),
 		"text":       text,
 		"media_ids":  []string(mediaIDs),
+	}
+	if strings.TrimSpace(replyToPostID) != "" {
+		payload["reply_to_post_id"] = strings.TrimSpace(replyToPostID)
+	}
+	if strings.TrimSpace(quotePostID) != "" {
+		payload["quote_post_id"] = strings.TrimSpace(quotePostID)
 	}
 	if strings.TrimSpace(segmentsJSON) != "" {
 		var segments []map[string]any
@@ -363,11 +377,15 @@ func runPostsValidate(ctx context.Context, client *APIClient, cfg config, args [
 	var scheduledAt string
 	var maxAttempts int
 	var segmentsJSON string
+	var replyToPostID string
+	var quotePostID string
 	var mediaIDs stringListFlag
 	fs.StringVar(&accountID, "account-id", "", "Target account ID")
 	fs.StringVar(&text, "text", "", "Post content")
 	fs.StringVar(&scheduledAt, "scheduled-at", "", "Scheduled datetime (RFC3339)")
 	fs.StringVar(&segmentsJSON, "segments-json", "", "Thread segments JSON: [{\"text\":\"...\",\"media_ids\":[\"med_x\"]}]")
+	fs.StringVar(&replyToPostID, "reply-to-post-id", "", "Target PostFlow post ID to reply/comment to")
+	fs.StringVar(&quotePostID, "quote-post-id", "", "Target PostFlow post ID to quote (X only)")
 	fs.IntVar(&maxAttempts, "max-attempts", 0, "Max publish retries")
 	fs.Var(&mediaIDs, "media-id", "Media ID (repeatable)")
 	if err := fs.Parse(args); err != nil {
@@ -390,6 +408,12 @@ func runPostsValidate(ctx context.Context, client *APIClient, cfg config, args [
 		"account_id": strings.TrimSpace(accountID),
 		"text":       text,
 		"media_ids":  []string(mediaIDs),
+	}
+	if strings.TrimSpace(replyToPostID) != "" {
+		payload["reply_to_post_id"] = strings.TrimSpace(replyToPostID)
+	}
+	if strings.TrimSpace(quotePostID) != "" {
+		payload["quote_post_id"] = strings.TrimSpace(quotePostID)
 	}
 	if strings.TrimSpace(segmentsJSON) != "" {
 		var segments []map[string]any
@@ -621,6 +645,16 @@ func oneLine(text string, maxLen int) string {
 	return text[:maxLen-3] + "..."
 }
 
+func formatReferenceSuffix(replyToPostID, quotePostID string) string {
+	if trimmed := strings.TrimSpace(replyToPostID); trimmed != "" {
+		return " · reply_to=" + trimmed
+	}
+	if trimmed := strings.TrimSpace(quotePostID); trimmed != "" {
+		return " · quote=" + trimmed
+	}
+	return ""
+}
+
 func envOrDefault(key, fallback string) string {
 	value := strings.TrimSpace(os.Getenv(key))
 	if value != "" {
@@ -675,9 +709,12 @@ Examples:
   postflow schedule list --from 2026-03-01T00:00:00Z --to 2026-03-31T23:59:59Z
   postflow schedule list --view posts --from 2026-03-01T00:00:00Z --to 2026-03-31T23:59:59Z
   postflow posts create --account-id acc_abc123 --text "hello world" --scheduled-at 2026-03-01T10:00:00Z
+  postflow posts create --account-id acc_other --text "follow-up chart" --reply-to-post-id pst_abc123 --scheduled-at 2026-03-01T10:20:00Z
+  postflow posts create --account-id acc_other --text "quoting this" --quote-post-id pst_abc123 --scheduled-at 2026-03-01T10:15:00Z
   postflow posts validate --account-id acc_abc123 --text "draft check" --scheduled-at 2026-03-01T10:00:00Z
   postflow posts schedule --id pst_abc123 --scheduled-at 2026-03-01T10:00:00Z
   postflow posts edit --id pst_abc123 --text "updated copy" --intent schedule --scheduled-at 2026-03-01T10:30:00Z
+  postflow posts edit --id pst_abc123 --text "detach ref" --clear-reference
   postflow posts edit --id pst_abc123 --segments-json '[{"text":"root updated"},{"text":"reply updated"}]'
   postflow posts edit --id pst_abc123 --text "updated with media" --replace-media --media-id med_a --media-id med_b
   postflow posts delete --id pst_abc123

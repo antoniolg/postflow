@@ -34,13 +34,16 @@ type mcpSchedulePostOutput struct {
 }
 
 type mcpEditPostInput struct {
-	PostID      string                  `json:"post_id" jsonschema:"Editable post ID."`
-	PostIDs     []string                `json:"post_ids,omitempty" jsonschema:"Optional additional editable post IDs to update with the same edit."`
-	Text        string                  `json:"text" jsonschema:"Updated post text content for single-post edits."`
-	Intent      string                  `json:"intent,omitempty" jsonschema:"Optional intent: draft|schedule|publish_now."`
-	ScheduledAt string                  `json:"scheduled_at,omitempty" jsonschema:"Optional RFC3339 or datetime-local value. If omitted with empty intent, current scheduling is preserved."`
-	MediaIDs    []string                `json:"media_ids,omitempty" jsonschema:"Optional replacement media IDs for single-post edits. Pass [] to remove all media."`
-	Segments    []mcpThreadSegmentInput `json:"segments,omitempty" jsonschema:"Optional thread segments [{text, media_ids}] where the first segment is the root post."`
+	PostID         string                  `json:"post_id" jsonschema:"Editable post ID."`
+	PostIDs        []string                `json:"post_ids,omitempty" jsonschema:"Optional additional editable post IDs to update with the same edit."`
+	Text           string                  `json:"text" jsonschema:"Updated post text content for single-post edits."`
+	Intent         string                  `json:"intent,omitempty" jsonschema:"Optional intent: draft|schedule|publish_now."`
+	ScheduledAt    string                  `json:"scheduled_at,omitempty" jsonschema:"Optional RFC3339 or datetime-local value. If omitted with empty intent, current scheduling is preserved."`
+	MediaIDs       []string                `json:"media_ids,omitempty" jsonschema:"Optional replacement media IDs for single-post edits. Pass [] to remove all media."`
+	Segments       []mcpThreadSegmentInput `json:"segments,omitempty" jsonschema:"Optional thread segments [{text, media_ids}] where the first segment is the root post."`
+	ReplyToPostID  string                  `json:"reply_to_post_id,omitempty" jsonschema:"Optional target PostFlow post ID to reply/comment to (replaces any prior reference)."`
+	QuotePostID    string                  `json:"quote_post_id,omitempty" jsonschema:"Optional target PostFlow post ID to quote (X only; replaces any prior reference)."`
+	ClearReference bool                    `json:"clear_reference,omitempty" jsonschema:"Set true to remove an existing reply_to_post_id or quote_post_id."`
 }
 
 type mcpEditPostOutput struct {
@@ -142,14 +145,17 @@ func (s Server) mcpEditPostTool(ctx context.Context, _ *mcp.CallToolRequest, in 
 	}
 	mediaIDs := cleanMCPMediaIDs(in.MediaIDs)
 	posts, err := svc.UpdateEditableMany(ctx, postsapp.EditInput{
-		PostID:       postID,
-		PostIDs:      in.PostIDs,
-		Text:         text,
-		Intent:       strings.ToLower(strings.TrimSpace(in.Intent)),
-		ScheduledAt:  scheduledAt,
-		MediaIDs:     mediaIDs,
-		ReplaceMedia: in.MediaIDs != nil,
-		Segments:     toAppSegments(segments),
+		PostID:         postID,
+		PostIDs:        in.PostIDs,
+		Text:           text,
+		Intent:         strings.ToLower(strings.TrimSpace(in.Intent)),
+		ScheduledAt:    scheduledAt,
+		MediaIDs:       mediaIDs,
+		ReplaceMedia:   in.MediaIDs != nil,
+		Segments:       toAppSegments(segments),
+		ReplyToPostID:  strings.TrimSpace(in.ReplyToPostID),
+		QuotePostID:    strings.TrimSpace(in.QuotePostID),
+		ClearReference: in.ClearReference,
 	}, time.Now)
 	if err != nil {
 		switch {

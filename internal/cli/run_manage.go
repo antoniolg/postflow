@@ -79,7 +79,7 @@ func runDrafts(ctx context.Context, client *APIClient, cfg config, args []string
 	printOutput(stdout, cfg.asJSON, out, func() {
 		fmt.Fprintf(stdout, "count: %d\n", out.Count)
 		for _, draft := range out.Drafts {
-			fmt.Fprintf(stdout, "- [%s] %s · %s\n", draft.Platform, draft.ID, oneLine(draft.Text, 90))
+			fmt.Fprintf(stdout, "- [%s] %s · %s%s\n", draft.Platform, draft.ID, oneLine(draft.Text, 90), formatReferenceSuffix(draft.ReplyToPostID, draft.QuotePostID))
 		}
 	})
 	return 0
@@ -126,6 +126,9 @@ func runPostsEdit(ctx context.Context, client *APIClient, cfg config, args []str
 	intent := fs.String("intent", "", "Optional intent: draft|schedule|publish_now")
 	scheduledAt := fs.String("scheduled-at", "", "Optional scheduled datetime (RFC3339 or datetime-local)")
 	replaceMedia := fs.Bool("replace-media", false, "Replace media IDs. Use with repeated --media-id; can be empty to clear all media")
+	replyToPostID := fs.String("reply-to-post-id", "", "Target PostFlow post ID to reply/comment to (replaces any prior reference)")
+	quotePostID := fs.String("quote-post-id", "", "Target PostFlow post ID to quote (X only; replaces any prior reference)")
+	clearReference := fs.Bool("clear-reference", false, "Remove an existing reply_to_post_id or quote_post_id")
 	var mediaIDs stringListFlag
 	fs.Var(&postIDs, "post-id", "Additional editable post ID to update together with --id (repeatable)")
 	fs.Var(&mediaIDs, "media-id", "Replacement media ID (repeatable)")
@@ -171,6 +174,15 @@ func runPostsEdit(ctx context.Context, client *APIClient, cfg config, args []str
 	}
 	if *replaceMedia {
 		payload["media_ids"] = append([]string{}, mediaIDs...)
+	}
+	if trimmed := strings.TrimSpace(*replyToPostID); trimmed != "" {
+		payload["reply_to_post_id"] = trimmed
+	}
+	if trimmed := strings.TrimSpace(*quotePostID); trimmed != "" {
+		payload["quote_post_id"] = trimmed
+	}
+	if *clearReference {
+		payload["clear_reference"] = true
 	}
 
 	var out map[string]any

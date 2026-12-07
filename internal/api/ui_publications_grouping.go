@@ -99,6 +99,10 @@ func publicationGroupKey(post domain.Post, threadLabel string) string {
 	b.WriteString(threadLabel)
 	b.WriteByte('|')
 	b.WriteString(publicationMediaSignature(post.Media))
+	b.WriteByte('|')
+	b.WriteString(ptrStringValue(post.ReplyToPostID))
+	b.WriteByte('|')
+	b.WriteString(ptrStringValue(post.QuotePostID))
 	return b.String()
 }
 

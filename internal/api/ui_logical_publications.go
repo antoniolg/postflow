@@ -335,6 +335,10 @@ func logicalPublicationSignature(thread []domain.Post) string {
 		b.WriteByte('|')
 		b.WriteString(publicationMediaSignature(post.Media))
 		b.WriteByte('|')
+		b.WriteString(ptrStringValue(post.ReplyToPostID))
+		b.WriteByte('|')
+		b.WriteString(ptrStringValue(post.QuotePostID))
+		b.WriteByte('|')
 		b.WriteString(strconv.Itoa(position))
 		b.WriteByte(';')
 	}
