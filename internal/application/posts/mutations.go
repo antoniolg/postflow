@@ -22,7 +22,9 @@ type MutationsStore interface {
 	DeletePostEditable(ctx context.Context, id string) error
 	ScheduleDraftPost(ctx context.Context, id string, scheduledAt time.Time) error
 	UpdatePostEditable(ctx context.Context, id, text string, scheduledAt time.Time, mediaIDs []string, replaceMedia bool) error
+	UpdatePostEditableWithReference(ctx context.Context, id, text string, scheduledAt time.Time, mediaIDs []string, replaceMedia bool, ref db.PostReferenceUpdate) error
 	UpdateThreadEditable(ctx context.Context, rootPostID string, steps []db.ThreadStepUpdate) error
+	UpdateThreadEditableWithReference(ctx context.Context, rootPostID string, steps []db.ThreadStepUpdate, ref db.PostReferenceUpdate) error
 	GetPost(ctx context.Context, id string) (domain.Post, error)
 	GetAccount(ctx context.Context, id string) (domain.SocialAccount, error)
 	GetMediaByIDs(ctx context.Context, ids []string) ([]domain.Media, error)
@@ -34,14 +36,17 @@ type MutationsService struct {
 }
 
 type EditInput struct {
-	PostID       string
-	PostIDs      []string
-	Text         string
-	Intent       string
-	ScheduledAt  time.Time
-	MediaIDs     []string
-	ReplaceMedia bool
-	Segments     []ThreadSegmentInput
+	PostID         string
+	PostIDs        []string
+	Text           string
+	Intent         string
+	ScheduledAt    time.Time
+	MediaIDs       []string
+	ReplaceMedia   bool
+	Segments       []ThreadSegmentInput
+	ReplyToPostID  string
+	QuotePostID    string
+	ClearReference bool
 }
 
 type preparedEdit struct {
@@ -52,6 +57,7 @@ type preparedEdit struct {
 	mediaIDs     []string
 	replaceMedia bool
 	steps        []db.ThreadStepUpdate
+	refUpdate    db.PostReferenceUpdate
 }
 
 func ResolveScheduledAtForEdit(intent string, scheduledAt time.Time, currentScheduledAt time.Time, now func() time.Time) (time.Time, error) {
@@ -105,6 +111,23 @@ func (s MutationsService) ScheduleDraft(ctx context.Context, postID string, sche
 	if scheduledAt.IsZero() {
 		return domain.Post{}, ErrScheduledAtNeeded
 	}
+	if current, err := s.Store.GetPost(ctx, postID); err == nil {
+		rootPost := current
+		if current.RootPostID != nil && strings.TrimSpace(*current.RootPostID) != "" && strings.TrimSpace(*current.RootPostID) != strings.TrimSpace(current.ID) {
+			if loadedRoot, rootErr := s.Store.GetPost(ctx, strings.TrimSpace(*current.RootPostID)); rootErr == nil {
+				rootPost = loadedRoot
+			}
+		}
+		if ref := refFromPost(rootPost); ref.HasReference() {
+			account, err := s.Store.GetAccount(ctx, strings.TrimSpace(rootPost.AccountID))
+			if err != nil {
+				return domain.Post{}, ValidationError{Err: ErrAccountNotFound}
+			}
+			if _, err := ValidateCrossPostReference(ctx, s.Store, account, ref, true, &rootPost); err != nil {
+				return domain.Post{}, ValidationError{Err: err}
+			}
+		}
+	}
 	if err := s.Store.ScheduleDraftPost(ctx, postID, scheduledAt.UTC()); err != nil {
 		return domain.Post{}, err
 	}
@@ -140,7 +163,7 @@ func (s MutationsService) UpdateEditableMany(ctx context.Context, in EditInput, 
 	updated := make([]domain.Post, 0, len(prepared))
 	for _, item := range prepared {
 		if len(item.steps) > 0 {
-			if err := s.Store.UpdateThreadEditable(ctx, item.resultPostID, item.steps); err != nil {
+			if err := s.Store.UpdateThreadEditableWithReference(ctx, item.resultPostID, item.steps, item.refUpdate); err != nil {
 				return nil, err
 			}
 			post, err := s.Store.GetPost(ctx, item.resultPostID)
@@ -151,7 +174,7 @@ func (s MutationsService) UpdateEditableMany(ctx context.Context, in EditInput, 
 			continue
 		}
 
-		if err := s.Store.UpdatePostEditable(ctx, item.postID, item.text, item.scheduledAt, item.mediaIDs, item.replaceMedia); err != nil {
+		if err := s.Store.UpdatePostEditableWithReference(ctx, item.postID, item.text, item.scheduledAt, item.mediaIDs, item.replaceMedia, item.refUpdate); err != nil {
 			return nil, err
 		}
 		post, err := s.Store.GetPost(ctx, item.resultPostID)
@@ -169,6 +192,18 @@ func (s MutationsService) prepareEditableUpdate(ctx context.Context, postID stri
 	if postID == "" {
 		return preparedEdit{}, ErrPostIDRequired
 	}
+	inputRef := CrossPostReference{
+		ReplyToPostID: in.ReplyToPostID,
+		QuotePostID:   in.QuotePostID,
+	}.Normalized()
+	if in.ClearReference && inputRef.HasReference() {
+		return preparedEdit{}, ValidationError{Err: ErrClearReferenceConflict}
+	}
+	if inputRef.ReplyToPostID != "" && inputRef.QuotePostID != "" {
+		return preparedEdit{}, ValidationError{Err: ErrReferenceMutuallyExclusive}
+	}
+	hasExplicitRefChange := in.ClearReference || inputRef.HasReference()
+
 	current, err := s.Store.GetPost(ctx, postID)
 	if err != nil {
 		return preparedEdit{}, err
@@ -182,7 +217,29 @@ func (s MutationsService) prepareEditableUpdate(ctx context.Context, postID stri
 		if len(in.Segments) > MaxThreadSegments {
 			return preparedEdit{}, ErrThreadTooLong
 		}
-		if err := s.validateEditableThread(ctx, current, in.Segments); err != nil {
+		rootID := strings.TrimSpace(current.ID)
+		if current.RootPostID != nil && strings.TrimSpace(*current.RootPostID) != "" {
+			rootID = strings.TrimSpace(*current.RootPostID)
+		}
+		rootPost := current
+		if rootID != strings.TrimSpace(current.ID) {
+			rootPost, err = s.Store.GetPost(ctx, rootID)
+			if err != nil {
+				return preparedEdit{}, err
+			}
+		}
+
+		effectiveRef, refUpdate := resolveEffectiveReferenceForEdit(rootPost, inputRef, in.ClearReference)
+		if effectiveRef.HasReference() {
+			account, err := s.Store.GetAccount(ctx, strings.TrimSpace(rootPost.AccountID))
+			if err != nil {
+				return preparedEdit{}, ValidationError{Err: ErrAccountNotFound}
+			}
+			if _, err := ValidateCrossPostReference(ctx, s.Store, account, effectiveRef, !scheduledAt.IsZero(), &rootPost); err != nil {
+				return preparedEdit{}, ValidationError{Err: err}
+			}
+		}
+		if err := s.validateEditableThread(ctx, current, in.Segments, effectiveRef); err != nil {
 			return preparedEdit{}, err
 		}
 		steps := make([]db.ThreadStepUpdate, 0, len(in.Segments))
@@ -197,15 +254,12 @@ func (s MutationsService) prepareEditableUpdate(ctx context.Context, postID stri
 				MediaIDs:    normalizeMediaIDs(segment.MediaIDs),
 			})
 		}
-		rootID := strings.TrimSpace(current.ID)
-		if current.RootPostID != nil && strings.TrimSpace(*current.RootPostID) != "" {
-			rootID = strings.TrimSpace(*current.RootPostID)
-		}
 		return preparedEdit{
 			postID:       postID,
 			resultPostID: rootID,
 			scheduledAt:  scheduledAt,
 			steps:        steps,
+			refUpdate:    refUpdate,
 		}, nil
 	}
 
@@ -213,12 +267,30 @@ func (s MutationsService) prepareEditableUpdate(ctx context.Context, postID stri
 	if text == "" {
 		return preparedEdit{}, ErrTextRequired
 	}
+	pos := current.ThreadPosition
+	if pos <= 0 {
+		pos = 1
+	}
+	if hasExplicitRefChange && pos > 1 {
+		return preparedEdit{}, ValidationError{Err: ErrReferenceRootOnly}
+	}
+
+	effectiveRef, refUpdate := resolveEffectiveReferenceForEdit(current, inputRef, in.ClearReference)
+	if effectiveRef.HasReference() {
+		account, err := s.Store.GetAccount(ctx, strings.TrimSpace(current.AccountID))
+		if err != nil {
+			return preparedEdit{}, ValidationError{Err: ErrAccountNotFound}
+		}
+		if _, err := ValidateCrossPostReference(ctx, s.Store, account, effectiveRef, !scheduledAt.IsZero(), &current); err != nil {
+			return preparedEdit{}, ValidationError{Err: err}
+		}
+	}
 
 	mediaIDs := mediaIDsFromPost(current.Media)
 	if in.ReplaceMedia {
 		mediaIDs = normalizeMediaIDs(in.MediaIDs)
 	}
-	if err := s.validateEditableDraft(ctx, current, text, mediaIDs, in.ReplaceMedia); err != nil {
+	if err := s.validateEditableDraft(ctx, current, text, mediaIDs, in.ReplaceMedia, effectiveRef); err != nil {
 		return preparedEdit{}, err
 	}
 
@@ -229,7 +301,22 @@ func (s MutationsService) prepareEditableUpdate(ctx context.Context, postID stri
 		scheduledAt:  scheduledAt,
 		mediaIDs:     mediaIDs,
 		replaceMedia: in.ReplaceMedia,
+		refUpdate:    refUpdate,
 	}, nil
+}
+
+func resolveEffectiveReferenceForEdit(base domain.Post, inputRef CrossPostReference, clearReference bool) (CrossPostReference, db.PostReferenceUpdate) {
+	if clearReference {
+		return CrossPostReference{}, db.PostReferenceUpdate{Replace: true}
+	}
+	if inputRef.HasReference() {
+		return inputRef, db.PostReferenceUpdate{
+			Replace:       true,
+			ReplyToPostID: ptrIfNotEmpty(inputRef.ReplyToPostID),
+			QuotePostID:   ptrIfNotEmpty(inputRef.QuotePostID),
+		}
+	}
+	return refFromPost(base), db.PostReferenceUpdate{}
 }
 
 func normalizeEditablePostIDs(primary string, many []string) []string {
@@ -253,7 +340,7 @@ func normalizeEditablePostIDs(primary string, many []string) []string {
 	return out
 }
 
-func (s MutationsService) validateEditableThread(ctx context.Context, post domain.Post, segments []ThreadSegmentInput) error {
+func (s MutationsService) validateEditableThread(ctx context.Context, post domain.Post, segments []ThreadSegmentInput, ref CrossPostReference) error {
 	if s.Registry == nil {
 		return nil
 	}
@@ -266,13 +353,13 @@ func (s MutationsService) validateEditableThread(ctx context.Context, post domai
 	if !ok {
 		return ValidationError{Err: ErrProviderNotConfigured}
 	}
-	if err := validateThreadSegmentsForAccount(ctx, s.Store, provider, account, segments); err != nil {
+	if _, err := validateThreadSegmentsForAccountWithRef(ctx, s.Store, provider, account, segments, ref); err != nil {
 		return ValidationError{Err: err}
 	}
 	return nil
 }
 
-func (s MutationsService) validateEditableDraft(ctx context.Context, post domain.Post, text string, mediaIDs []string, replaceMedia bool) error {
+func (s MutationsService) validateEditableDraft(ctx context.Context, post domain.Post, text string, mediaIDs []string, replaceMedia bool, ref CrossPostReference) error {
 	if s.Registry == nil {
 		return nil
 	}
@@ -292,6 +379,12 @@ func (s MutationsService) validateEditableDraft(ctx context.Context, post domain
 		if err != nil {
 			return ValidationError{Err: err}
 		}
+	}
+	if ref.IsReply() && account.Platform != domain.PlatformX {
+		if err := validateFollowUpSegment(account.Platform, media); err != nil {
+			return ValidationError{Err: err}
+		}
+		return nil
 	}
 	if _, err := provider.ValidateDraft(ctx, account, postflow.Draft{
 		Text:  text,

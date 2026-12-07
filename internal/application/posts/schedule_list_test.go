@@ -136,3 +136,31 @@ func TestScheduleListServicePostsViewKeepsFlatPosts(t *testing.T) {
 func ptr(value string) *string {
 	return &value
 }
+
+func TestScheduleListServiceKeepsCrossAccountReplyAsSeparatePublicationWithReference(t *testing.T) {
+	scheduledAt := time.Date(2026, 3, 19, 16, 15, 0, 0, time.UTC)
+	targetID := "pst_target_x"
+	replyRootID := "pst_reply_root"
+	store := scheduleListStoreStub{
+		scheduled: []domain.Post{
+			{ID: targetID, AccountID: "acc_a", Platform: domain.PlatformX, Text: "target", Status: domain.PostStatusScheduled, ScheduledAt: scheduledAt, ThreadGroupID: "thd_a", ThreadPosition: 1},
+			{ID: replyRootID, AccountID: "acc_b", Platform: domain.PlatformX, Text: "reply seg 1", Status: domain.PostStatusScheduled, ScheduledAt: scheduledAt.Add(10 * time.Minute), ThreadGroupID: "thd_b", ThreadPosition: 1, ReplyToPostID: ptr(targetID)},
+			{ID: "pst_reply_seg2", AccountID: "acc_b", Platform: domain.PlatformX, Text: "reply seg 2", Status: domain.PostStatusScheduled, ScheduledAt: scheduledAt.Add(10 * time.Minute), ThreadGroupID: "thd_b", ThreadPosition: 2, ParentPostID: ptr(replyRootID), RootPostID: ptr(replyRootID)},
+		},
+	}
+
+	service := ScheduleListService{Store: store}
+	out, err := service.List(t.Context(), scheduledAt.Add(-time.Hour), scheduledAt.Add(time.Hour), ScheduleListViewPublications)
+	if err != nil {
+		t.Fatalf("list publications: %v", err)
+	}
+	if len(out.Publications) != 2 {
+		t.Fatalf("expected 2 separate publications, got %d", len(out.Publications))
+	}
+	if out.Publications[0].PublicationID != targetID || out.Publications[0].ReplyToPostID != "" || out.Publications[0].QuotePostID != "" {
+		t.Fatalf("unexpected target publication: %+v", out.Publications[0])
+	}
+	if out.Publications[1].PublicationID != replyRootID || out.Publications[1].ReplyToPostID != targetID || out.Publications[1].SegmentCount != 2 {
+		t.Fatalf("unexpected cross-account reply publication: %+v", out.Publications[1])
+	}
+}

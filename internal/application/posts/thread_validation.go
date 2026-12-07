@@ -28,24 +28,45 @@ func loadThreadSegmentMediaByID(ctx context.Context, store segmentMediaStore, se
 }
 
 func validateThreadSegmentsForAccount(ctx context.Context, store segmentMediaStore, provider postflow.Provider, account domain.SocialAccount, segments []ThreadSegmentInput) error {
+	_, err := validateThreadSegmentsForAccountWithRef(ctx, store, provider, account, segments, CrossPostReference{})
+	return err
+}
+
+func validateThreadSegmentsForAccountWithRef(
+	ctx context.Context,
+	store segmentMediaStore,
+	provider postflow.Provider,
+	account domain.SocialAccount,
+	segments []ThreadSegmentInput,
+	ref CrossPostReference,
+) ([]string, error) {
 	mediaByID, err := loadThreadSegmentMediaByID(ctx, store, segments)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	warnings := make([]string, 0)
 	for idx, segment := range segments {
 		stepMedia, err := mediaItemsForSegment(segment.MediaIDs, mediaByID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if idx == 0 {
-			if _, err := provider.ValidateDraft(ctx, account, postflow.Draft{Text: segment.Text, Media: stepMedia}); err != nil {
-				return err
+			if ref.IsReply() && account.Platform != domain.PlatformX {
+				if err := validateFollowUpSegment(account.Platform, stepMedia); err != nil {
+					return nil, err
+				}
+				continue
 			}
+			stepWarnings, err := provider.ValidateDraft(ctx, account, postflow.Draft{Text: segment.Text, Media: stepMedia})
+			if err != nil {
+				return nil, err
+			}
+			warnings = append(warnings, stepWarnings...)
 			continue
 		}
 		if err := validateFollowUpSegment(account.Platform, stepMedia); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return warnings, nil
 }

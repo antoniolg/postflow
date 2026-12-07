@@ -34,6 +34,15 @@ func (f *fakeStore) GetAccount(_ context.Context, id string) (domain.SocialAccou
 	return account, nil
 }
 
+func (f *fakeStore) GetPost(_ context.Context, id string) (domain.Post, error) {
+	if f.postsByID != nil {
+		if post, ok := f.postsByID[strings.TrimSpace(id)]; ok {
+			return post, nil
+		}
+	}
+	return domain.Post{}, sql.ErrNoRows
+}
+
 func (f *fakeStore) GetMediaByIDs(_ context.Context, ids []string) ([]domain.Media, error) {
 	if len(ids) == 0 {
 		return nil, nil

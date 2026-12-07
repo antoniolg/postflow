@@ -41,6 +41,8 @@ type ScheduledPublication struct {
 	Platform      domain.Platform      `json:"platform"`
 	Status        domain.PostStatus    `json:"status"`
 	ScheduledAt   time.Time            `json:"scheduled_at"`
+	ReplyToPostID string               `json:"reply_to_post_id,omitempty"`
+	QuotePostID   string               `json:"quote_post_id,omitempty"`
 	SegmentCount  int                  `json:"segment_count"`
 	MediaCount    int                  `json:"media_count"`
 	HasMedia      bool                 `json:"has_media"`
@@ -159,6 +161,12 @@ func buildScheduledPublication(rootID string, threadPosts []domain.Post) Schedul
 	publication.Platform = root.Platform
 	publication.Status = aggregatePublicationStatus(sorted)
 	publication.ScheduledAt = root.ScheduledAt
+	if root.ReplyToPostID != nil {
+		publication.ReplyToPostID = strings.TrimSpace(*root.ReplyToPostID)
+	}
+	if root.QuotePostID != nil {
+		publication.QuotePostID = strings.TrimSpace(*root.QuotePostID)
+	}
 	publication.SegmentCount = len(sorted)
 
 	for _, post := range sorted {

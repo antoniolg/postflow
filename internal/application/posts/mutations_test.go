@@ -22,9 +22,12 @@ type fakeMutationsStore struct {
 	updateScheduledAt  time.Time
 	updateMediaIDs     []string
 	updateReplaceMedia bool
+	updateRef          db.PostReferenceUpdate
 	updateThreadRoot   string
 	updateThreadSteps  []db.ThreadStepUpdate
+	updateThreadRef    db.PostReferenceUpdate
 	post               domain.Post
+	postsByID          map[string]domain.Post
 	account            domain.SocialAccount
 	mediaByID          map[string]domain.Media
 	err                error
@@ -47,23 +50,39 @@ func (f *fakeMutationsStore) ScheduleDraftPost(_ context.Context, id string, sch
 }
 
 func (f *fakeMutationsStore) UpdatePostEditable(_ context.Context, id, text string, scheduledAt time.Time, mediaIDs []string, replaceMedia bool) error {
+	return f.UpdatePostEditableWithReference(context.Background(), id, text, scheduledAt, mediaIDs, replaceMedia, db.PostReferenceUpdate{})
+}
+
+func (f *fakeMutationsStore) UpdatePostEditableWithReference(_ context.Context, id, text string, scheduledAt time.Time, mediaIDs []string, replaceMedia bool, ref db.PostReferenceUpdate) error {
 	f.updateID = id
 	f.updateText = text
 	f.updateScheduledAt = scheduledAt
 	f.updateReplaceMedia = replaceMedia
 	f.updateMediaIDs = append([]string(nil), mediaIDs...)
+	f.updateRef = ref
 	return f.err
 }
 
 func (f *fakeMutationsStore) UpdateThreadEditable(_ context.Context, rootPostID string, steps []db.ThreadStepUpdate) error {
+	return f.UpdateThreadEditableWithReference(context.Background(), rootPostID, steps, db.PostReferenceUpdate{})
+}
+
+func (f *fakeMutationsStore) UpdateThreadEditableWithReference(_ context.Context, rootPostID string, steps []db.ThreadStepUpdate, ref db.PostReferenceUpdate) error {
 	f.updateThreadRoot = rootPostID
 	f.updateThreadSteps = append([]db.ThreadStepUpdate(nil), steps...)
+	f.updateThreadRef = ref
 	return f.err
 }
 
 func (f *fakeMutationsStore) GetPost(_ context.Context, id string) (domain.Post, error) {
 	if f.err != nil {
 		return domain.Post{}, f.err
+	}
+	if f.postsByID != nil {
+		if post, ok := f.postsByID[strings.TrimSpace(id)]; ok {
+			return post, nil
+		}
+		return domain.Post{}, errors.New("post not found")
 	}
 	post := f.post
 	post.ID = id

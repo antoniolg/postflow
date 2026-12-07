@@ -30,6 +30,7 @@ const MaxThreadSegments = 500
 
 type Store interface {
 	GetAccount(ctx context.Context, id string) (domain.SocialAccount, error)
+	GetPost(ctx context.Context, id string) (domain.Post, error)
 	GetMediaByIDs(ctx context.Context, ids []string) ([]domain.Media, error)
 	GetPostByIdempotencyKey(ctx context.Context, idempotencyKey string) (domain.Post, error)
 	ListThreadPosts(ctx context.Context, rootPostID string) ([]domain.Post, error)
@@ -51,6 +52,8 @@ type CreateInput struct {
 	Segments       []ThreadSegmentInput
 	MaxAttempts    int
 	IdempotencyKey string
+	ReplyToPostID  string
+	QuotePostID    string
 }
 
 type ThreadSegmentInput struct {
@@ -140,6 +143,14 @@ func (s CreateService) Create(ctx context.Context, in CreateInput) (CreateOutput
 		return CreateOutput{}, ValidationError{Err: ErrIdempotencyKeyTooLong}
 	}
 
+	ref := CrossPostReference{
+		ReplyToPostID: in.ReplyToPostID,
+		QuotePostID:   in.QuotePostID,
+	}.Normalized()
+	if ref.ReplyToPostID != "" && ref.QuotePostID != "" {
+		return CreateOutput{}, ValidationError{Err: ErrReferenceMutuallyExclusive}
+	}
+
 	targetAccounts := make([]domain.SocialAccount, 0, len(accountIDs))
 	for _, accountID := range accountIDs {
 		account, err := s.Store.GetAccount(ctx, accountID)
@@ -153,7 +164,10 @@ func (s CreateService) Create(ctx context.Context, in CreateInput) (CreateOutput
 		if !ok {
 			return CreateOutput{}, ValidationError{Err: ErrProviderNotConfigured}
 		}
-		if err := validateThreadSegmentsForAccount(ctx, s.Store, provider, account, segments); err != nil {
+		if _, err := ValidateCrossPostReference(ctx, s.Store, account, ref, !in.ScheduledAt.IsZero(), nil); err != nil {
+			return CreateOutput{}, ValidationError{Err: err}
+		}
+		if _, err := validateThreadSegmentsForAccountWithRef(ctx, s.Store, provider, account, segments, ref); err != nil {
 			return CreateOutput{}, ValidationError{Err: err}
 		}
 		targetAccounts = append(targetAccounts, account)
@@ -194,6 +208,11 @@ func (s CreateService) Create(ctx context.Context, in CreateInput) (CreateOutput
 		var previousPostID *string
 		for idx, segment := range segments {
 			position := idx + 1
+			var replyToPostID, quotePostID *string
+			if position == 1 {
+				replyToPostID = ptrIfNotEmpty(ref.ReplyToPostID)
+				quotePostID = ptrIfNotEmpty(ref.QuotePostID)
+			}
 			stepResult, err := s.Store.CreatePost(ctx, db.CreatePostParams{
 				Post: domain.Post{
 					AccountID:      account.ID,
@@ -206,6 +225,8 @@ func (s CreateService) Create(ctx context.Context, in CreateInput) (CreateOutput
 					ThreadPosition: position,
 					ParentPostID:   previousPostID,
 					RootPostID:     ptrIfNotEmpty(rootPostID),
+					ReplyToPostID:  replyToPostID,
+					QuotePostID:    quotePostID,
 				},
 				MediaIDs:       segment.MediaIDs,
 				IdempotencyKey: scopeIdempotencyKeyStep(idempotencyKey, account.ID, position),
